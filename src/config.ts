@@ -16,17 +16,6 @@ export const TOAST_DURATION_MS = 3200;
 /** Maximum number of stores that can be compared simultaneously */
 export const MAX_COMPARE_STORES = 4;
 
-// ── Cache TTLs (api/_lib/cache.ts) ──
-
-/** Stores list cache TTL (ms) */
-export const STORES_CACHE_TTL = 30_000;
-
-/** Queue data cache TTL (ms) */
-export const QUEUE_CACHE_TTL = 15_000;
-
-/** Upstream fetch timeout (ms) */
-export const FETCH_TIMEOUT_MS = 8000;
-
 // ── localStorage Keys ──
 
 export const STORAGE_KEYS = {

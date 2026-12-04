@@ -24,9 +24,10 @@ describe('AboutSection', () => {
 
   it('renders text size buttons', () => {
     render(<AboutSection {...defaultProps} />);
-    expect(screen.getByText('細')).toBeInTheDocument();
+    expect(screen.getByText('小')).toBeInTheDocument();
     expect(screen.getByText('中（預設）')).toBeInTheDocument();
     expect(screen.getByText('大')).toBeInTheDocument();
+    expect(screen.getByText('特大')).toBeInTheDocument();
   });
 
   it('calls onTextSizeChange when a size button is clicked', async () => {
@@ -43,7 +44,7 @@ describe('AboutSection', () => {
     const onTextSizeChange = vi.fn();
     render(<AboutSection {...defaultProps} onTextSizeChange={onTextSizeChange} />);
 
-    await user.click(screen.getByText('細'));
+    await user.click(screen.getByText('小'));
     expect(onTextSizeChange).toHaveBeenCalledWith('S');
   });
 

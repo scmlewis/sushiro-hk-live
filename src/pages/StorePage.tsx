@@ -1,11 +1,18 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { SushiroStore, GroupQueue } from '../types';
-import { getStoreStatusInfo, getTicketStatusInfo, formatGoogleMapsUrl, isStoreServicing } from '../utils/status';
+import { SushiroStore, GroupQueue, ToastMessage } from '../types';
+import { getStoreStatusInfo, getTicketStatusInfo, formatGoogleMapsUrl, isStoreServicing, isStoreEffectivelyOpen } from '../utils/status';
 import { RefreshCw, MapPin, ExternalLink, Info, Calculator, ArrowLeft } from 'lucide-react';
 import { NotificationBell } from '../components/NotificationBell';
+import { Toast } from '../components/Toast';
 
 const SITE_URL = 'https://sushiro-hk-live.vercel.app';
+
+declare global {
+  interface Window {
+    __STORE_DATA__?: { store?: SushiroStore };
+  }
+}
 
 export default function StorePage() {
   const { id } = useParams<{ id: string }>();
@@ -14,19 +21,25 @@ export default function StorePage() {
 
   // Initialize from prerendered data if present (no loading flash on direct visits)
   const [store, setStore] = useState<SushiroStore | null>(() => {
-    const prerendered = (window as any).__STORE_DATA__;
-    return prerendered && prerendered.store && prerendered.store.id === storeId ? prerendered.store : null;
+    const prerendered = window.__STORE_DATA__;
+    return prerendered?.store && prerendered.store.id === storeId ? prerendered.store : null;
   });
   const [queue, setQueue] = useState<GroupQueue | null>(null);
   const [loading, setLoading] = useState(() => !store);
   const [queueLoading, setQueueLoading] = useState(true);
   const [myTicket, setMyTicket] = useState('');
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+
+  const showToast = useCallback((text: string, type: ToastMessage['type'] = 'info') => {
+    setToast({ id: Date.now().toString(), text, type });
+  }, []);
 
   // Fetch store + queue in one call using existing /api/store/:id endpoint
   const fetchStoreData = useCallback(async (sid: number) => {
     setQueueLoading(true);
     try {
       const res = await fetch(`/api/store/${sid}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       if (data.success && data.store) {
         setStore(data.store);
@@ -41,10 +54,84 @@ export default function StorePage() {
   }, []);
 
   useEffect(() => {
-    if (!storeId) return;
+    if (!storeId) {
+      setLoading(false);
+      setQueueLoading(false);
+      return;
+    }
     fetchStoreData(storeId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [storeId]);
+  }, [storeId, fetchStoreData]);
+
+  // Update document meta tags for SEO (must run unconditionally before early returns)
+  useEffect(() => {
+    if (!store) return;
+    document.title = `${store.name}｜壽司郎即時等候時間｜籌號 | 壽司郎 HK Live`;
+
+    const setMeta = (name: string, content: string) => {
+      let el = document.querySelector(`meta[name="${name}"], meta[property="${name}"]`) as HTMLMetaElement;
+      if (!el) {
+        el = document.createElement('meta');
+        if (name.startsWith('og:')) {
+          el.setAttribute('property', name);
+        } else {
+          el.setAttribute('name', name);
+        }
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', content);
+    };
+
+    const desc = `查看${store.name}壽司郎目前等候時間、即時籌號及排隊情況。${store.wait} 分鐘等候，${store.waitingGroup} 組輪候中。地址：${store.address}`;
+    setMeta('description', desc);
+    setMeta('og:title', `${store.name}｜壽司郎即時等候時間｜籌號 | 壽司郎 HK Live`);
+    setMeta('og:description', desc);
+    setMeta('og:url', `${SITE_URL}/store/${store.id}`);
+
+    let canonical = document.querySelector('link[rel="canonical"]') as HTMLLinkElement;
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonical);
+    }
+    canonical.setAttribute('href', `${SITE_URL}/store/${store.id}`);
+  }, [store]);
+
+  // Structured data
+  useEffect(() => {
+    if (!store) return;
+    const structuredData = {
+      '@context': 'https://schema.org',
+      '@type': 'Restaurant',
+      name: store.name,
+      alternateName: store.nameEn,
+      address: {
+        '@type': 'PostalAddress',
+        streetAddress: store.address,
+        addressLocality: 'Hong Kong',
+        addressRegion: store.area,
+        addressCountry: 'HK',
+      },
+      geo: {
+        '@type': 'GeoCoordinates',
+        latitude: store.latitude,
+        longitude: store.longitude,
+      },
+      url: `${SITE_URL}/store/${store.id}`,
+      sameAs: 'https://www.sushiro.com.hk/',
+      servesCuisine: 'Japanese',
+      priceRange: '$$',
+    };
+
+    const script = document.createElement('script');
+    script.type = 'application/ld+json';
+    script.textContent = JSON.stringify(structuredData);
+    script.id = 'store-structured-data';
+    document.head.appendChild(script);
+
+    return () => {
+      script.remove();
+    };
+  }, [store]);
 
   // Ticket calculator logic (same as StoreDetailModal)
   const handleNumpad = (key: string) => {
@@ -94,8 +181,9 @@ export default function StorePage() {
     );
   }
 
-  const storeStatusInfo = getStoreStatusInfo(store.storeStatus);
-  const ticketStatusInfo = getTicketStatusInfo(store.netTicketStatus, store.storeStatus, store.localTicketingStatus, store.wait, store.waitingGroup);
+  const isOpenNow = isStoreEffectivelyOpen(store);
+  const storeStatusInfo = getStoreStatusInfo(store.storeStatus, isOpenNow);
+  const ticketStatusInfo = getTicketStatusInfo(store.netTicketStatus, store.storeStatus, store.localTicketingStatus, store.wait, store.waitingGroup, isOpenNow);
   const mapsUrl = formatGoogleMapsUrl(store.latitude, store.longitude, store.address, store.name);
   const isServicing = isStoreServicing(store);
 
@@ -147,75 +235,6 @@ export default function StorePage() {
     estimatedMins = Math.max(2, Math.round(groupsAhead * 1.35));
     validationMessage = `正常輪候中：前面尚有 ${groupsAhead} 組，預估等待約 ${estimatedMins} 分鐘。`;
   }
-
-  // Update document meta tags for SEO
-  useEffect(() => {
-    document.title = `${store.name}｜壽司郎即時等候時間｜籌號 | 壽司郎 HK Live`;
-
-    const setMeta = (name: string, content: string) => {
-      let el = document.querySelector(`meta[name="${name}"], meta[property="${name}"]`) as HTMLMetaElement;
-      if (!el) {
-        el = document.createElement('meta');
-        if (name.startsWith('og:')) {
-          el.setAttribute('property', name);
-        } else {
-          el.setAttribute('name', name);
-        }
-        document.head.appendChild(el);
-      }
-      el.setAttribute('content', content);
-    };
-
-    const desc = `查看${store.name}壽司郎目前等候時間、即時籌號及排隊情況。${store.wait} 分鐘等候，${store.waitingGroup} 組輪候中。地址：${store.address}`;
-    setMeta('description', desc);
-    setMeta('og:title', `${store.name}｜壽司郎即時等候時間｜籌號 | 壽司郎 HK Live`);
-    setMeta('og:description', desc);
-    setMeta('og:url', `${SITE_URL}/store/${store.id}`);
-
-    let canonical = document.querySelector('link[rel="canonical"]') as HTMLLinkElement;
-    if (!canonical) {
-      canonical = document.createElement('link');
-      canonical.setAttribute('rel', 'canonical');
-      document.head.appendChild(canonical);
-    }
-    canonical.setAttribute('href', `${SITE_URL}/store/${store.id}`);
-  }, [store]);
-
-  // Structured data
-  useEffect(() => {
-    const structuredData = {
-      '@context': 'https://schema.org',
-      '@type': 'Restaurant',
-      name: store.name,
-      alternateName: store.nameEn,
-      address: {
-        '@type': 'PostalAddress',
-        streetAddress: store.address,
-        addressLocality: 'Hong Kong',
-        addressRegion: store.area,
-        addressCountry: 'HK',
-      },
-      geo: {
-        '@type': 'GeoCoordinates',
-        latitude: store.latitude,
-        longitude: store.longitude,
-      },
-      url: `${SITE_URL}/store/${store.id}`,
-      sameAs: 'https://www.sushiro.com.hk/',
-      servesCuisine: 'Japanese',
-      priceRange: '$$',
-    };
-
-    const script = document.createElement('script');
-    script.type = 'application/ld+json';
-    script.textContent = JSON.stringify(structuredData);
-    script.id = 'store-structured-data';
-    document.head.appendChild(script);
-
-    return () => {
-      script.remove();
-    };
-  }, [store]);
 
   return (
     <div className="min-h-screen flex flex-col pattern-kikkou text-slate-100 font-sans antialiased">
@@ -353,10 +372,11 @@ export default function StorePage() {
         {/* Notification Bell */}
         {ticketValidationState === 'valid' && groupsAhead > 0 && (
           <div className="px-5 py-4 bg-neutral-50 dark:bg-neutral-900/50 rounded-b-xl">
-            <NotificationBell storeId={store.id} ticketNumber={myTicketNum} groupsAhead={groupsAhead} onToast={() => {}} />
+            <NotificationBell storeId={store.id} ticketNumber={myTicketNum} groupsAhead={groupsAhead} onToast={showToast} />
           </div>
         )}
       </div>
+      <Toast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }

@@ -5,7 +5,11 @@ export function useBookmarks() {
   const [bookmarkedIds, setBookmarkedIds] = useState<number[]>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.bookmarks);
-      return saved ? JSON.parse(saved) : [];
+      if (!saved) return [];
+      const parsed: unknown = JSON.parse(saved);
+      return Array.isArray(parsed)
+        ? parsed.filter((id): id is number => typeof id === 'number' && Number.isInteger(id) && id > 0)
+        : [];
     } catch {
       return [];
     }

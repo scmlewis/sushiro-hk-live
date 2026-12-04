@@ -1,32 +1,40 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getStoresData, getQueueData } from '../_lib/cache.js';
+import { setCorsHeaders } from '../_lib/cors.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  res.setHeader('Access-Control-Allow-Origin', 'https://sushiro-hk-live.vercel.app');
-  res.setHeader('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept');
+  setCorsHeaders(req, res, 'GET, OPTIONS');
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
   }
+  if (req.method !== 'GET') {
+    return res.status(405).json({ success: false, error: 'Method not allowed' });
+  }
 
   const storeId = req.query.id as string;
-  if (!storeId) {
-    return res.status(400).json({ success: false, error: '缺少門市 ID' });
+  if (!storeId || !/^\d+$/.test(storeId) || Number(storeId) < 1) {
+    return res.status(400).json({ success: false, error: '缺少或無效的門市 ID' });
   }
 
   try {
     const force = req.query.force === 'true';
-    const storesResult = await getStoresData(false);
-    const store = storesResult.data.find((s: any) => String(s.id) === String(storeId));
+    const storesResult = await getStoresData(force);
+    const store = (storesResult.data as Array<{ id?: number | string }>).find(
+      (s) => String(s.id) === String(storeId),
+    );
+    if (!store) {
+      return res.status(404).json({ success: false, error: '找不到該門市' });
+    }
     const queueResult = await getQueueData(storeId, force);
 
     return res.json({
       success: true,
-      store: store || null,
+      store,
       queue: queueResult.data,
       timestamp: queueResult.timestamp,
     });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, error: '伺服器錯誤' });
+  } catch {
+    return res.status(502).json({ success: false, error: '伺服器錯誤' });
   }
 }

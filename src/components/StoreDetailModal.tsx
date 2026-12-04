@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { SushiroStore, GroupQueue } from '../types';
-import { getStoreStatusInfo, getTicketStatusInfo, formatGoogleMapsUrl, isStoreServicing, getStoreDisplayStatus, isLocalTicketingOff, isStoreEffectivelyOpen } from '../utils/status';
+import { getStoreStatusInfo, getTicketStatusInfo, formatGoogleMapsUrl, isStoreServicing, isStoreEffectivelyOpen } from '../utils/status';
 import { X, RefreshCw, Heart, MapPin, ExternalLink, Info, Calculator } from 'lucide-react';
 import { NotificationBell } from './NotificationBell';
 import { ShareButton } from './ShareButton';
@@ -63,6 +63,15 @@ export const StoreDetailModal: React.FC<StoreDetailModalProps> = ({
       });
     }
   };
+
+  useEffect(() => {
+    if (!store) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [store, onClose]);
 
   if (!store) return null;
 
@@ -169,10 +178,14 @@ export const StoreDetailModal: React.FC<StoreDetailModalProps> = ({
 
   return (
     <motion.div
+      role="dialog"
+      aria-modal="true"
+      aria-label={store.name}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.2 }}
+      onClick={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-md pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
     >
       <motion.div
@@ -180,6 +193,7 @@ export const StoreDetailModal: React.FC<StoreDetailModalProps> = ({
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.92, opacity: 0, y: 20 }}
         transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+        onClick={(e) => e.stopPropagation()}
         className="relative w-full max-w-2xl max-h-[92vh] flex flex-col bg-white dark:bg-neutral-900 shadow-2xl overflow-hidden border border-neutral-200 dark:border-neutral-800/60 rounded-2xl my-auto"
       >
         {/* Fixed Header */}
@@ -333,7 +347,7 @@ export const StoreDetailModal: React.FC<StoreDetailModalProps> = ({
                         onClick={() => handleNumpad(k)}
                         className={`py-2 sm:py-2 rounded-md border text-center transition-all font-black text-sm sm:text-base ${
                           !isServicing
-                            ? 'bg-neutral-50 dark:bg-neutral-800/40 border-neutral-200 dark:border-neutral-700 text-neutral-450 cursor-not-allowed opacity-50'
+                            ? 'bg-neutral-50 dark:bg-neutral-800/40 border-neutral-200 dark:border-neutral-700 text-neutral-400 cursor-not-allowed opacity-50'
                             : k === 'del'
                             ? 'bg-neutral-100 dark:bg-neutral-800 border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200 active:scale-95'
                             : k === '-'
@@ -349,7 +363,7 @@ export const StoreDetailModal: React.FC<StoreDetailModalProps> = ({
                       onClick={() => { if (store) clearMyTicket(store.id); handleNumpad('clear'); }}
                       className={`mt-1.5 py-1.5 rounded-md border text-center transition-all font-black text-xs sm:text-sm ${
                         !isServicing
-                          ? 'bg-neutral-50 dark:bg-neutral-800/40 border-neutral-200 dark:border-neutral-700 text-neutral-450 cursor-not-allowed opacity-50'
+                          ? 'bg-neutral-50 dark:bg-neutral-800/40 border-neutral-200 dark:border-neutral-700 text-neutral-400 cursor-not-allowed opacity-50'
                           : 'bg-neutral-100 dark:bg-neutral-800 border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200 active:scale-95'
                       }`}
                     >
@@ -377,7 +391,7 @@ export const StoreDetailModal: React.FC<StoreDetailModalProps> = ({
                   <div className="flex flex-col gap-3 justify-between">
                     <div className={`border-2 rounded-lg p-4 text-center flex-1 flex flex-col items-center justify-center min-h-[90px] transition-all ${
                       ticketValidationState === 'called'
-                        ? 'bg-red-50 border-red-300 dark:bg-red-950/40 dark:border-red-80'
+                        ? 'bg-red-50 border-red-300 dark:bg-red-950/40 dark:border-red-800'
                         : hasNoQueue && ticketValidationState === 'valid'
                         ? 'bg-emerald-50 border-emerald-300 dark:bg-emerald-950/40 dark:border-emerald-800'
                         : 'bg-white dark:bg-neutral-800 border-[#aa151b]'

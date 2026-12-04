@@ -3,10 +3,16 @@ import { SortOption, ViewMode } from '../types';
 import { TextSize } from '../config';
 import { STORAGE_KEYS } from '../config';
 
-function readStorage<T>(key: string, fallback: T): T {
+const VALID_TEXT_SIZES: readonly TextSize[] = ['S', 'M', 'L', 'XL'];
+const VALID_VIEW_MODES: readonly ViewMode[] = ['list', 'map'];
+
+function readStorage<T>(key: string, fallback: T, validValues?: readonly T[]): T {
   try {
     const saved = localStorage.getItem(key);
-    return saved ? (JSON.parse(saved) as T) : fallback;
+    if (!saved) return fallback;
+    const parsed = JSON.parse(saved) as T;
+    if (validValues && !validValues.includes(parsed)) return fallback;
+    return parsed;
   } catch {
     return fallback;
   }
@@ -15,11 +21,15 @@ function readStorage<T>(key: string, fallback: T): T {
 function writeStorage(key: string, value: unknown) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
-  } catch {}
+  } catch {
+    // storage full or unavailable
+  }
 }
 
 export function useTextSize() {
-  const [textSize, setTextSize] = useState<TextSize>(() => readStorage<TextSize>(STORAGE_KEYS.textSize, 'M'));
+  const [textSize, setTextSize] = useState<TextSize>(() =>
+    readStorage<TextSize>(STORAGE_KEYS.textSize, 'M', VALID_TEXT_SIZES),
+  );
 
   const handleTextSizeChange = useCallback((size: TextSize) => {
     setTextSize(size);
@@ -30,7 +40,9 @@ export function useTextSize() {
 }
 
 export function useViewMode() {
-  const [viewMode, setViewMode] = useState<ViewMode>(() => readStorage<ViewMode>(STORAGE_KEYS.viewMode, 'list'));
+  const [viewMode, setViewMode] = useState<ViewMode>(() =>
+    readStorage<ViewMode>(STORAGE_KEYS.viewMode, 'list', VALID_VIEW_MODES),
+  );
 
   const handleViewModeChange = useCallback((mode: ViewMode) => {
     setViewMode(mode);

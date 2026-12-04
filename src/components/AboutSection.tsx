@@ -1,5 +1,5 @@
 import React from 'react';
-import { Store, Heart, Layers, Calculator, WifiOff, Clock, Sparkles, CheckCircle2, ExternalLink, Github, Type, Facebook, Instagram, Map, Locate, Info } from 'lucide-react';
+import { Store, Heart, Layers, Calculator, Sparkles, CheckCircle2, ExternalLink, Github, Type, Facebook, Instagram, Map, Locate, Info } from 'lucide-react';
 
 const SUSHIRO_HK_URL = 'https://sushirohk.com.hk/';
 

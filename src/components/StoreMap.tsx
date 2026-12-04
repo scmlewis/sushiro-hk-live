@@ -176,6 +176,12 @@ export const StoreMap: React.FC<StoreMapProps> = ({
   const [previewId, setPreviewId] = useState<number | null>(null);
   const previewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  useEffect(() => {
+    return () => {
+      if (previewTimer.current) clearTimeout(previewTimer.current);
+    };
+  }, []);
+
   const previewStore = useMemo(
     () => (previewId !== null ? stores.find((s) => s.id === previewId) ?? null : null),
     [stores, previewId],

@@ -23,10 +23,20 @@ interface Store {
 }
 
 async function fetchStores(): Promise<Store[]> {
-  const res = await fetch(UPSTREAM_API);
-  if (!res.ok) throw new Error(`Upstream API error: ${res.status}`);
-  const data = await res.json();
-  return Array.isArray(data) ? data : (data.stores || []);
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const res = await fetch(UPSTREAM_API, { signal: controller.signal });
+    if (!res.ok) throw new Error(`Upstream API error: ${res.status}`);
+    const data = await res.json();
+    return Array.isArray(data) ? data : (data.stores || []);
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+function safeJsonForScript(value: unknown): string {
+  return JSON.stringify(value).replace(/</g, '\\u003c');
 }
 
 function escapeHtml(value: string): string {
@@ -89,7 +99,7 @@ ${rows}
 ${tablesHtml}
     <h2>邊間壽司郎最少人？</h2>
     <p>比較各分店即時等候時間，選擇最快可以入座的分店。按分店名稱查看即時籌號及輪候詳情。</p>
-    <p><a href="/store/${stores.sort((a, b) => a.wait - b.wait)[0]?.id || 1}">查看等候時間最短的分店</a></p>
+    <p><a href="/store/${[...stores].filter((s) => s.storeStatus === 'OPEN').sort((a, b) => a.wait - b.wait)[0]?.id || stores[0]?.id || 1}">查看等候時間最短的分店</a></p>
     </noscript>`;
 }
 
@@ -130,8 +140,8 @@ function generateStoreHTML(baseHTML: string, store: Store): string {
     priceRange: '$$',
   };
 
-  const dataScript = `<script>window.__STORE_DATA__ = ${JSON.stringify({ store })};</script>`;
-  const structuredScript = `<script type="application/ld+json">${JSON.stringify(structuredData)}</script>`;
+  const dataScript = `<script>window.__STORE_DATA__ = ${safeJsonForScript({ store })};</script>`;
+  const structuredScript = `<script type="application/ld+json">${safeJsonForScript(structuredData)}</script>`;
 
   // Insert meta tags and scripts before </head>
   const html = baseHTML
@@ -200,16 +210,11 @@ async function main() {
   writeFileSync(INDEX_HTML, updatedHomepage, 'utf-8');
   console.log('Homepage SEO content injected');
 
-  // Generate sitemap
+  // Generate sitemap in dist only (avoid dirtying tracked public/ files)
   console.log('Generating sitemap...');
   const sitemap = generateSitemap(stores);
   writeFileSync(join(DIST_DIR, 'sitemap.xml'), sitemap, 'utf-8');
   console.log('Sitemap generated');
-
-  // Also update public/sitemap.xml as source
-  const publicDir = join(import.meta.dirname, '..', 'public');
-  writeFileSync(join(publicDir, 'sitemap.xml'), sitemap, 'utf-8');
-  console.log('Updated public/sitemap.xml');
 }
 
 main().catch((err) => {

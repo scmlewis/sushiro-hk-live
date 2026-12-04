@@ -4,6 +4,7 @@ import { SushiroStore, StoreQueueMap, ToastMessage, TabId } from './types';
 import { FALLBACK_LOCATION, TEXT_SIZE_MAP, MAX_COMPARE_STORES, POLL_INTERVAL_MS, BRAND_COLOR } from './config';
 import { calculateDistanceKm, getCurrentPosition } from './utils/geolocation';
 import { getStoreRegion, isStoreIssuingTickets } from './utils/status';
+import { parseStoreIdFromUrl } from './utils/deepLink';
 import { useBookmarks } from './hooks/useBookmarks';
 import { useTextSize, useViewMode, useFilters } from './hooks/useFilters';
 import { Navbar } from './components/Navbar';
@@ -40,13 +41,15 @@ export default function App() {
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
   const [activeMainTab, setActiveMainTab] = useState<TabId>('all');
   const [compareIds, setCompareIds] = useState<number[]>([]);
-  const [selectedStoreModal, setSelectedStoreModal] = useState<SushiroStore | null>(null);
+  const [selectedStoreId, setSelectedStoreId] = useState<number | null>(null);
   const [userLocation, setUserLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locationLoading, setLocationLoading] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [isOffline, setIsOffline] = useState(typeof navigator !== 'undefined' ? !navigator.onLine : false);
   const [isStaleData, setIsStaleData] = useState(false);
   const [splashReady, setSplashReady] = useState(false);
+  const queuesRef = useRef<StoreQueueMap>(queues);
+  queuesRef.current = queues;
 
   useEffect(() => {
     const timer = setTimeout(() => setSplashReady(true), 2000);
@@ -80,6 +83,7 @@ export default function App() {
     setErrorStores(null);
     try {
       const res = await fetch(`/api/stores${force ? '?force=true' : ''}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       if (data.success && Array.isArray(data.stores)) {
         setStores(data.stores);
@@ -161,10 +165,9 @@ export default function App() {
     const ids = Array.from(new Set([...bookmarkedIds, ...compareIds]));
     if (ids.length === 0) return;
     ids.forEach((id) => {
-      setQueues((prev) => {
-        if (!prev[id]) fetchSingleQueue(id, false);
-        return prev;
-      });
+      if (!queuesRef.current[id]) {
+        fetchSingleQueue(id, false);
+      }
     });
 
     let interval: ReturnType<typeof setInterval> | null = null;
@@ -211,21 +214,20 @@ export default function App() {
   }, [toggleBookmark, bookmarkedIds, showToast, fetchSingleQueue]);
 
   const handleToggleCompare = useCallback((store: SushiroStore) => {
-    setCompareIds((prev) => {
-      const exists = prev.includes(store.id);
-      if (exists) {
-        showToast(`已移除比較：${store.name}`, 'info');
-        return prev.filter((id) => id !== store.id);
-      }
-      if (prev.length >= MAX_COMPARE_STORES) {
-        showToast(`最多可比較 ${MAX_COMPARE_STORES} 間門市`, 'warning');
-        return prev;
-      }
-      showToast(`已加入比較：${store.name}`, 'success');
-      fetchSingleQueue(store.id, false);
-      return [...prev, store.id];
-    });
-  }, [showToast, fetchSingleQueue]);
+    const exists = compareIds.includes(store.id);
+    if (exists) {
+      setCompareIds((prev) => prev.filter((id) => id !== store.id));
+      showToast(`已移除比較：${store.name}`, 'info');
+      return;
+    }
+    if (compareIds.length >= MAX_COMPARE_STORES) {
+      showToast(`最多可比較 ${MAX_COMPARE_STORES} 間門市`, 'warning');
+      return;
+    }
+    setCompareIds((prev) => (prev.includes(store.id) ? prev : [...prev, store.id]));
+    showToast(`已加入比較：${store.name}`, 'success');
+    fetchSingleQueue(store.id, false);
+  }, [compareIds, showToast, fetchSingleQueue]);
 
   const handleCompareAllBookmarks = useCallback(() => {
     if (bookmarkedIds.length === 0) return;
@@ -271,29 +273,27 @@ export default function App() {
   }, [fetchSingleQueue, showToast]);
 
   const handleSelectStoreModal = useCallback((store: SushiroStore) => {
-    setSelectedStoreModal(store);
+    setSelectedStoreId(store.id);
     fetchSingleQueue(store.id, true);
   }, [fetchSingleQueue]);
+
+  const selectedStoreModal = useMemo(
+    () => (selectedStoreId !== null ? stores.find((s) => s.id === selectedStoreId) ?? null : null),
+    [stores, selectedStoreId],
+  );
 
   const didDeepLink = useRef(false);
   useEffect(() => {
     if (didDeepLink.current || stores.length === 0) return;
     didDeepLink.current = true;
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const raw = params.get('store');
-      if (!raw) return;
-      const id = Number.parseInt(raw, 10);
-      if (!Number.isInteger(id) || id <= 0) return;
-      const found = stores.find((s) => s.id === id);
-      if (found) {
-        handleSelectStoreModal(found);
-        window.history.replaceState({}, '', window.location.pathname);
-      } else {
-        showToast('找不到該門市', 'warning');
-      }
-    } catch {
-      // ignore malformed URL
+    const id = parseStoreIdFromUrl(window.location.href);
+    if (id === null) return;
+    const found = stores.find((s) => s.id === id);
+    if (found) {
+      handleSelectStoreModal(found);
+      window.history.replaceState({}, '', window.location.pathname);
+    } else {
+      showToast('找不到該門市', 'warning');
     }
   }, [stores, handleSelectStoreModal, showToast]);
 
@@ -556,7 +556,7 @@ export default function App() {
               queue={selectedStoreModal ? queues[selectedStoreModal.id]?.queue || null : null}
               loading={selectedStoreModal ? queues[selectedStoreModal.id]?.loading || false : false}
               isBookmarked={selectedStoreModal ? bookmarkedIdsSet.has(selectedStoreModal.id) : false}
-              onClose={() => setSelectedStoreModal(null)}
+              onClose={() => setSelectedStoreId(null)}
               onRefreshQueue={handleManualStoreRefresh}
               onToggleBookmark={handleToggleBookmark}
               onToast={showToast}

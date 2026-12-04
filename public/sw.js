@@ -32,6 +32,9 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  // Never intercept or cache non-GET requests (e.g. POST/DELETE /api/register)
+  if (event.request.method !== 'GET') return;
+
   const url = new URL(event.request.url);
 
   // Skip non-same-origin requests (tiles, fonts, etc.) — CSP connect-src blocks SW fetch() to external domains
@@ -111,16 +114,24 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
   if (!event.data) return;
 
-  const data = event.data.json();
+  let data = {};
+  try {
+    data = event.data.json();
+  } catch {
+    data = { body: event.data.text() };
+  }
+
+  const storeId = Number.isInteger(data.storeId) && data.storeId > 0 ? data.storeId : null;
+  const targetUrl = storeId ? `/?store=${storeId}` : '/';
 
   event.waitUntil(
     self.registration.showNotification(data.title || '壽司郎排隊通知', {
       body: data.body || '',
       icon: '/icon.svg',
       badge: '/icon.svg',
-      tag: `ticket-${data.storeId}`,
+      tag: storeId ? `ticket-${storeId}` : 'ticket-notification',
       renotify: true,
-      data: { url: `/` },
+      data: { url: targetUrl },
     })
   );
 });

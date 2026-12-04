@@ -47,6 +47,7 @@ export interface UseFareCalculator {
   selectedTiers: Map<number, number>;
   addTier: (price: number) => void;
   removeTier: (price: number) => void;
+  removeTierFromAllPeople: (price: number) => void;
   incrementTier: (price: number) => void;
   decrementTier: (price: number) => void;
   clearAll: () => void;
@@ -194,6 +195,22 @@ export const useFareCalculator = (
       return tiers;
     });
   }, [updateActiveTiers]);
+
+  const removeTierFromAllPeople = useCallback((price: number) => {
+    setState((prev) => {
+      let changed = false;
+      const people = new Map(prev.people);
+      people.forEach((person, id) => {
+        if (person.selectedTiers.has(price)) {
+          changed = true;
+          const nextTiers = new Map(person.selectedTiers);
+          nextTiers.delete(price);
+          people.set(id, { ...person, selectedTiers: nextTiers });
+        }
+      });
+      return changed ? { ...prev, people } : prev;
+    });
+  }, []);
 
   const incrementTier = useCallback((price: number) => {
     addTier(price);
@@ -359,6 +376,7 @@ export const useFareCalculator = (
     selectedTiers,
     addTier,
     removeTier,
+    removeTierFromAllPeople,
     incrementTier,
     decrementTier,
     clearAll,

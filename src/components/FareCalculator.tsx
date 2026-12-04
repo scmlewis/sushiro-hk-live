@@ -52,14 +52,13 @@ function saveState(state: PersistedState): void {
 }
 
 const DEFAULT_BUDGET = 80;
-const DEFAULT_ACTUAL = Math.round(DEFAULT_BUDGET * 1.1);
 
 interface FareCalculatorProps {
   onToast?: (text: string, type: 'success' | 'info' | 'warning' | 'error') => void;
 }
 
 export const FareCalculator: React.FC<FareCalculatorProps> = ({ onToast }) => {
-  const saved = loadState();
+  const [saved] = useState<PersistedState | null>(() => loadState());
   const [customTiersState, setCustomTiersState] = useState<PriceTier[]>(
     () => saved?.customTiers ?? [],
   );
@@ -83,8 +82,7 @@ export const FareCalculator: React.FC<FareCalculatorProps> = ({ onToast }) => {
     personTotals,
     selectedTiers,
     addTier,
-    removeTier,
-    incrementTier,
+    removeTierFromAllPeople,
     decrementTier,
     clearAll,
     targetBudget,
@@ -138,7 +136,7 @@ export const FareCalculator: React.FC<FareCalculatorProps> = ({ onToast }) => {
 
   const handleRemoveCustom = (price: number) => {
     setCustomTiersState((prev) => prev.filter((t) => t.price !== price));
-    removeTier(price);
+    removeTierFromAllPeople(price);
     onToast?.(`已刪除 $${price} 價格層級`, 'info');
   };
 

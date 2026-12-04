@@ -1,91 +1,139 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { kvGet, kvSet, kvDel } from './_lib/kv.js';
-import { sendPushNotification } from './_lib/push.js';
-import { calculateTicketPosition, getNotificationTier } from './_lib/notify-logic.js';
+import { timingSafeEqual } from 'crypto';
+import { kvGet, kvSet, kvDel, kvSMembers, kvSRem } from './_lib/kv.js';
+import { sendPushNotification, type PushSubscription } from './_lib/push.js';
+import { calculateTicketPosition, getNotificationTier, type NotificationTier } from './_lib/notify-logic.js';
 import { getQueueData } from './_lib/cache.js';
+import { setCorsHeaders } from './_lib/cors.js';
 
-const TTL_MS = 4 * 60 * 60 * 1000;
+interface StoredNotification {
+  subscription: PushSubscription;
+  storeId: number;
+  ticketNumber: number;
+  createdAt: number;
+  expiresAt: number;
+  lastNotifiedTier?: NotificationTier['tier'];
+}
+
+const TIER_RANK: Record<NotificationTier['tier'], number> = {
+  none: 0,
+  close: 1,
+  almost: 2,
+  called: 3,
+};
+
+function isAuthorized(authHeader: string | undefined): boolean {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || !authHeader) return false;
+  const expected = `Bearer ${secret}`;
+  const a = Buffer.from(authHeader);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  res.setHeader('Access-Control-Allow-Origin', 'https://sushiro-hk-live.vercel.app');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  setCorsHeaders(req, res, 'GET, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'GET') return res.status(405).json({ success: false, error: 'Method not allowed' });
 
-  const authHeader = req.headers.authorization;
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!isAuthorized(req.headers.authorization)) {
     return res.status(401).json({ success: false, error: 'Unauthorized' });
   }
 
   const results = { checked: 0, notified: 0, pruned: 0, errors: 0 };
 
   try {
-    const storeIds = (await kvGet<number[]>('notification:index')) || [];
+    const storeIdStrings = await kvSMembers('notification:stores');
 
-    for (const storeId of storeIds) {
-      const subIds = (await kvGet<string[]>(`notification:store:${storeId}`)) || [];
+    for (const storeIdStr of storeIdStrings) {
+      const storeId = Number(storeIdStr);
+      const storeKey = `notification:store-subs:${storeIdStr}`;
+      const subIds = await kvSMembers(storeKey);
+
       if (subIds.length === 0) {
-        const updatedStoreIds = storeIds.filter((id) => id !== storeId);
-        await kvSet('notification:index', updatedStoreIds);
+        await kvSRem('notification:stores', storeIdStr);
         continue;
       }
 
       let queueData;
       try {
-        const result = await getQueueData(String(storeId), true);
+        const result = await getQueueData(storeIdStr, true);
         queueData = result.data;
       } catch {
         continue;
       }
 
-      const survivingSubIds: string[] = [];
+      let remainingCount = subIds.length;
 
       for (const subId of subIds) {
         results.checked++;
-        const reg = await kvGet<{ subscription: any; storeId: number; ticketNumber: number; createdAt: number; expiresAt: number }>(`notification:${subId}`);
-        if (!reg) { results.pruned++; continue; }
-        if (Date.now() > reg.expiresAt) { await kvDel(`notification:${subId}`); results.pruned++; continue; }
+        const reg = await kvGet<StoredNotification>(`notification:${subId}`);
+        if (!reg) {
+          await kvSRem(storeKey, subId);
+          remainingCount--;
+          results.pruned++;
+          continue;
+        }
+        if (Date.now() > reg.expiresAt) {
+          await kvDel(`notification:${subId}`);
+          await kvSRem(storeKey, subId);
+          remainingCount--;
+          results.pruned++;
+          continue;
+        }
 
-        const position = calculateTicketPosition(reg.ticketNumber, queueData as any);
+        const position = calculateTicketPosition(reg.ticketNumber, queueData);
         const tier = getNotificationTier(position);
+        const prevRank = TIER_RANK[reg.lastNotifiedTier ?? 'none'];
+        const nextRank = TIER_RANK[tier.tier];
 
-        if (tier.shouldNotify) {
+        if (tier.shouldNotify && nextRank > prevRank) {
           try {
             await sendPushNotification(reg.subscription, {
               title: '壽司郎排隊通知',
               body: tier.message,
-              storeId: storeId,
+              storeId,
             });
             results.notified++;
-          } catch (err: any) {
-            if (err.message === 'SUBSCRIPTION_EXPIRED') {
+
+            if (tier.tier === 'called') {
               await kvDel(`notification:${subId}`);
+              await kvSRem(storeKey, subId);
+              remainingCount--;
+              results.pruned++;
+              continue;
+            }
+
+            const remainingTtlSeconds = Math.max(60, Math.ceil((reg.expiresAt - Date.now()) / 1000));
+            await kvSet(`notification:${subId}`, { ...reg, lastNotifiedTier: tier.tier }, remainingTtlSeconds);
+          } catch (err: unknown) {
+            if (err instanceof Error && err.message === 'SUBSCRIPTION_EXPIRED') {
+              await kvDel(`notification:${subId}`);
+              await kvSRem(storeKey, subId);
+              remainingCount--;
               results.pruned++;
               continue;
             }
             results.errors++;
           }
-        }
-
-        if (tier.tier === 'called') {
+        } else if (tier.tier === 'called') {
           await kvDel(`notification:${subId}`);
+          await kvSRem(storeKey, subId);
+          remainingCount--;
           results.pruned++;
-        } else {
-          survivingSubIds.push(subId);
         }
       }
 
-      if (survivingSubIds.length === 0) {
-        await kvDel(`notification:store:${storeId}`);
-        const updatedStoreIds = storeIds.filter((id) => id !== storeId);
-        await kvSet('notification:index', updatedStoreIds);
-      } else {
-        await kvSet(`notification:store:${storeId}`, survivingSubIds);
+      if (remainingCount <= 0) {
+        await kvDel(storeKey);
+        await kvSRem('notification:stores', storeIdStr);
       }
     }
 
     return res.json({ success: true, ...results });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message });
+  } catch (err: unknown) {
+    console.error('[Notify Error]', err instanceof Error ? err.message : err);
+    return res.status(500).json({ success: false, error: '推播檢查失敗' });
   }
 }

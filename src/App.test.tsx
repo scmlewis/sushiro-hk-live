@@ -191,7 +191,7 @@ describe('App integration flow', () => {
 
   it('renders loading state initially', () => {
     render(<App />);
-    expect(screen.getByText('壽司郎 HK')).toBeInTheDocument();
+    expect(screen.getAllByText('壽司郎 HK').length).toBeGreaterThan(0);
   });
 
   it('loads and displays stores', async () => {
@@ -220,7 +220,7 @@ describe('App integration flow', () => {
     });
 
     // Switch back to All Stores
-    await user.click(screen.getByText('門市'));
+    await user.click(screen.getAllByText('門市')[0].closest('button')!);
     await waitFor(() => {
       expect(screen.getByText('旺角店')).toBeInTheDocument();
     });
@@ -279,9 +279,9 @@ describe('App integration flow', () => {
 
     // Click Large
     await user.click(screen.getByText('大'));
-    // The root div should have fontSize 19px
+    // The root div should have fontSize 17px (TEXT_SIZE_MAP.L)
     const rootDiv = document.querySelector('.min-h-screen');
-    expect(rootDiv?.getAttribute('style')).toContain('19px');
+    expect(rootDiv?.getAttribute('style')).toContain('17px');
   });
 });
 

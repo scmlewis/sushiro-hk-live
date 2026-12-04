@@ -15,6 +15,7 @@ async function getVapidPublicKey(): Promise<string> {
   if (vapidPublicKeyCache) return vapidPublicKeyCache;
   try {
     const res = await fetch('/api/vapid-public-key');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (data.publicKey) {
       vapidPublicKeyCache = data.publicKey;

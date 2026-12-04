@@ -37,6 +37,8 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
     const existing = getStoredRegistration(storeId);
     if (existing && existing.ticketNumber === ticketNumber) {
       setState('subscribed');
+    } else {
+      setState('idle');
     }
   }, [storeId, ticketNumber]);
 
@@ -77,6 +79,10 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
         }),
       });
 
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null);
+        throw new Error(errData?.error || `HTTP ${res.status}`);
+      }
       const data = await res.json();
       if (data.success) {
         storeRegistration(storeId, data.registrationId, ticketNumber);
@@ -85,18 +91,34 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
       } else {
         throw new Error(data.error || 'Registration failed');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('[NotificationBell] Subscribe error:', err);
-      const detail = err?.message || String(err);
+      const detail = err instanceof Error ? err.message : String(err);
       onToast(`註冊通知失敗：${detail}`, 'error');
       setState('idle');
     }
   }, [supported, storeId, ticketNumber, onToast]);
 
-  const handleUnsubscribe = useCallback(() => {
+  const handleUnsubscribe = useCallback(async () => {
+    const existing = getStoredRegistration(storeId);
     removeRegistration(storeId);
     setState('idle');
     onToast('已關閉通知 / Notifications disabled', 'info');
+
+    if (existing?.registrationId) {
+      try {
+        await fetch('/api/register', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            registrationId: existing.registrationId,
+            storeId,
+          }),
+        });
+      } catch (err) {
+        console.warn('[NotificationBell] Failed to delete server registration:', err);
+      }
+    }
   }, [storeId, onToast]);
 
   if (groupsAhead <= 0) return null;

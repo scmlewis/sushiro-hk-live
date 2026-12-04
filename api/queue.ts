@@ -1,12 +1,15 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getQueueData } from './_lib/cache.js';
+import { setCorsHeaders } from './_lib/cors.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  res.setHeader('Access-Control-Allow-Origin', 'https://sushiro-hk-live.vercel.app');
-  res.setHeader('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept');
+  setCorsHeaders(req, res, 'GET, OPTIONS');
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
+  }
+  if (req.method !== 'GET') {
+    return res.status(405).json({ success: false, error: 'Method not allowed' });
   }
 
   const storeId = req.query.storeid as string;
@@ -25,7 +28,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       timestamp: result.timestamp,
       queue: result.data,
     });
-  } catch (err: any) {
+  } catch {
     return res.status(502).json({
       success: false,
       error: '無法取得該門市籌號資訊',
