@@ -92,7 +92,7 @@ export const DistrictFilterBar: React.FC<DistrictFilterBarProps> = ({
   };
 
   return (
-    <div className="relative md:sticky md:top-20 z-30 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-md border border-neutral-200 dark:border-neutral-800/80 p-2.5 sm:p-3 mb-3 space-y-2 shadow-[0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.3)] transition-all rounded-2xl">
+    <div className="relative md:sticky md:top-20 lg:static shrink-0 z-30 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-md border border-neutral-200 dark:border-neutral-800/80 p-2.5 sm:p-3 mb-3 space-y-2 shadow-[0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.3)] transition-all rounded-2xl">
       {/* Row 1: Search + Desktop Map Toggle + Mobile Filter Toggle */}
       <div className="flex items-center gap-2">
         <div className="relative flex-1 min-w-0">

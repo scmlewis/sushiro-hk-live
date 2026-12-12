@@ -390,9 +390,14 @@ export default function App() {
     return { activeStores: active, inactiveStores: inactive };
   }, [processedStores]);
 
+  const isDesktopLockedTab = activeMainTab === 'all';
+
   return (
     <ErrorBoundary>
-      <div className="min-h-screen flex flex-col pattern-kikkou text-neutral-100 font-sans antialiased transition-colors" style={{ fontSize: TEXT_SIZE_MAP[textSize] }}>
+      <div
+        className={`min-h-screen ${isDesktopLockedTab ? 'lg:h-dvh lg:overflow-hidden' : ''} flex flex-col pattern-kikkou text-neutral-100 font-sans antialiased transition-colors`}
+        style={{ fontSize: TEXT_SIZE_MAP[textSize] }}
+      >
         <Navbar
           lastUpdated={lastUpdated}
           loading={loadingStores}
@@ -403,7 +408,11 @@ export default function App() {
           onGlobalRefresh={() => fetchStores(true)}
         />
 
-        <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 sm:pt-4 pb-8 w-full">
+        <main
+          className={`flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 sm:pt-4 w-full ${
+            isDesktopLockedTab ? 'pb-8 lg:pb-4 lg:min-h-0 lg:overflow-hidden lg:flex lg:flex-col' : 'pb-8'
+          }`}
+        >
           {isOffline && (
             <div className="mb-6 p-4 bg-[#aa151b] text-white font-black text-xs uppercase tracking-wider flex items-center justify-between shadow-xl border-2 border-white/20 animate-pulse rounded-xl">
               <div className="flex items-center gap-2.5">
@@ -429,7 +438,7 @@ export default function App() {
             </div>
           )}
 
-          <div className="relative">
+          <div className={`relative ${isDesktopLockedTab ? 'lg:flex-1 lg:min-h-0 lg:flex lg:flex-col' : ''}`}>
             <AnimatePresence mode="wait">
               {activeMainTab === 'fare' && (
                 <motion.div
@@ -494,7 +503,7 @@ export default function App() {
                 </motion.div>
               )}
 
-                  {activeMainTab === 'all' && (
+              {activeMainTab === 'all' && (
                 <motion.div
                   key="all"
                   variants={tabVariants}
@@ -502,6 +511,7 @@ export default function App() {
                   animate="animate"
                   exit="exit"
                   transition={{ duration: 0.15, ease: 'easeOut' }}
+                  className="lg:flex-1 lg:min-h-0 lg:flex lg:flex-col"
                 >
                   <DistrictFilterBar
                     regionCounts={regionCounts} selectedArea={filters.selectedArea}
@@ -540,9 +550,9 @@ export default function App() {
                       )}
 
                       {/* Unified Content: Desktop Split View (lg+) + Mobile List Mode */}
-                      <div className={`${viewMode === 'map' ? 'hidden lg:grid' : 'grid'} grid-cols-1 ${showDesktopMap ? 'lg:grid-cols-[minmax(0,480px)_1fr]' : ''} gap-4 items-start`}>
-                        {/* Store List Column */}
-                        <div className="min-w-0">
+                      <div className={`${viewMode === 'map' ? 'hidden lg:grid' : 'grid'} grid-cols-1 ${showDesktopMap ? 'lg:grid-cols-[minmax(0,480px)_1fr]' : ''} gap-4 items-start lg:items-stretch lg:flex-1 lg:min-h-0`}>
+                        {/* Store List Column (independently scrollable on desktop lg+) */}
+                        <div className="min-w-0 pb-16 lg:pb-2 lg:h-full lg:overflow-y-auto lg:pr-1.5">
                           <BestRightNowStrip
                             stores={processedStores}
                             hasUserLocation={Boolean(userLocation)}
@@ -608,7 +618,7 @@ export default function App() {
 
                         {/* Desktop Split-View Map Column (lg+) */}
                         {showDesktopMap && (
-                          <div className="hidden lg:block sticky top-36 h-[calc(100vh-10rem)] min-h-[480px]">
+                          <div className="hidden lg:block lg:h-full min-h-[420px]">
                             <StoreMap
                               stores={processedStores}
                               queues={queues}
