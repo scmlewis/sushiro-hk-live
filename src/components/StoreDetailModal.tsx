@@ -205,9 +205,10 @@ export const StoreDetailModal: React.FC<StoreDetailModalProps> = ({
               className={`p-2 rounded-full transition-all duration-150 cursor-pointer active:scale-90 ${
                 isBookmarked
                   ? 'bg-[#aa151b] text-white'
-                  : 'bg-neutral-800 text-neutral-400 hover:text-[#aa151b] hover:bg-neutral-700'
+                  : 'bg-neutral-800 text-neutral-300 hover:text-[#aa151b] hover:bg-neutral-700'
               }`}
               title={isBookmarked ? '已加入關注' : '加入關注'}
+              aria-label={isBookmarked ? '取消關注' : '加入關注'}
             >
               <Heart className={`w-5 h-5 ${isBookmarked ? 'fill-white' : ''}`} />
             </button>
@@ -234,9 +235,11 @@ export const StoreDetailModal: React.FC<StoreDetailModalProps> = ({
               {storeStatusInfo.label}
             </span>
 
-            <span className={`px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider border ${ticketStatusInfo.bgColor} ${ticketStatusInfo.textColor} ${ticketStatusInfo.borderColor}`}>
-              {ticketStatusInfo.label}
-            </span>
+            {ticketStatusInfo.label !== storeStatusInfo.label && (
+              <span className={`px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider border ${ticketStatusInfo.bgColor} ${ticketStatusInfo.textColor} ${ticketStatusInfo.borderColor}`}>
+                {ticketStatusInfo.label}
+              </span>
+            )}
 
             <a
               href={mapsUrl}
@@ -361,10 +364,10 @@ export const StoreDetailModal: React.FC<StoreDetailModalProps> = ({
                     <button
                       disabled={!isServicing}
                       onClick={() => { if (store) clearMyTicket(store.id); handleNumpad('clear'); }}
-                      className={`mt-1.5 py-1.5 rounded-md border text-center transition-all font-black text-xs sm:text-sm ${
+                      className={`col-span-3 mt-1 py-2 rounded-md border text-center transition-all font-black text-xs sm:text-sm ${
                         !isServicing
                           ? 'bg-neutral-50 dark:bg-neutral-800/40 border-neutral-200 dark:border-neutral-700 text-neutral-400 cursor-not-allowed opacity-50'
-                          : 'bg-neutral-100 dark:bg-neutral-800 border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200 active:scale-95'
+                          : 'bg-neutral-100 dark:bg-neutral-800 border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700 active:scale-95 cursor-pointer'
                       }`}
                     >
                       C 清除
@@ -376,13 +379,13 @@ export const StoreDetailModal: React.FC<StoreDetailModalProps> = ({
                   <div className="flex flex-col gap-3 justify-between">
                     <button
                       disabled
-                      className="border-2 border-[#aa151b] text-[#aa151b] rounded-lg p-4 text-center flex-1 flex flex-col items-center justify-center min-h-[45px] font-black text-sm bg-transparent opacity-60 pointer-events-none"
+                      className="border-2 border-[#aa151b]/60 dark:border-red-500/50 text-[#aa151b] dark:text-red-400 rounded-lg p-4 text-center flex-1 flex flex-col items-center justify-center min-h-[45px] font-black text-sm bg-transparent opacity-80 pointer-events-none"
                     >
                       {ticketStatusInfo.label}
                     </button>
                     <button
                       disabled
-                      className="border-2 border-[#aa151b] text-[#aa151b] rounded-lg p-4 text-center flex-1 flex flex-col items-center justify-center min-h-[45px] font-black text-sm bg-transparent opacity-60 pointer-events-none"
+                      className="border-2 border-[#aa151b]/60 dark:border-red-500/50 text-[#aa151b] dark:text-red-400 rounded-lg p-4 text-center flex-1 flex flex-col items-center justify-center min-h-[45px] font-black text-sm bg-transparent opacity-80 pointer-events-none"
                     >
                       等待開門
                     </button>
@@ -459,8 +462,17 @@ export const StoreDetailModal: React.FC<StoreDetailModalProps> = ({
         {/* Fixed Modal Footer */}
         <div className="shrink-0 p-3 sm:p-4 bg-[#141414] border-t border-neutral-800 flex items-center justify-center text-xs text-neutral-400">
           <div className="flex items-center gap-2 font-medium">
-            <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>即時資料已同步</span>
+            {loading ? (
+              <>
+                <RefreshCw className="w-3.5 h-3.5 animate-spin text-amber-400" />
+                <span className="text-neutral-300">正在同步最新叫號...</span>
+              </>
+            ) : (
+              <>
+                <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span>即時資料已同步</span>
+              </>
+            )}
           </div>
         </div>
       </motion.div>

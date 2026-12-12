@@ -426,7 +426,7 @@ export default function App() {
                   exit="exit"
                   transition={{ duration: 0.15, ease: 'easeOut' }}
                 >
-                  <FareCalculator onToast={showToast} />
+                  <FareCalculator onToast={showToast} isActive={activeMainTab === 'fare'} />
                 </motion.div>
               )}
 
@@ -521,7 +521,7 @@ export default function App() {
                       {viewMode === 'map' ? (
                         <StoreMap stores={processedStores} queues={queues} userLocation={userLocation} onSelectStore={handleSelectStoreModal} />
                       ) : (
-                        <div className="flex flex-col space-y-2">
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
                           {processedStores.map((store) => {
                             const qData = queues[store.id];
                             return (
@@ -564,7 +564,7 @@ export default function App() {
           )}
         </AnimatePresence>
 
-        <Toast toast={toast} onDismiss={() => setToast(null)} />
+        <Toast toast={toast} onDismiss={() => setToast(null)} elevated={activeMainTab === 'fare'} />
         <div id="fare-bottom-bar-root" />
       </div>
     </ErrorBoundary>

@@ -125,7 +125,32 @@ function MapReinit({ stores }: { stores: SushiroStore[] }) {
   return null;
 }
 
-function PreviewTooltip({ store }: { store: SushiroStore }) {
+function MapZoomControls() {
+  const map = useMap();
+  return ReactDOM.createPortal(
+    <div className="fixed bottom-4 left-4 z-30 flex flex-col gap-1.5">
+      <button
+        type="button"
+        onClick={() => map.zoomIn()}
+        aria-label="放大地圖"
+        className="w-10 h-10 rounded-xl bg-neutral-900/90 hover:bg-neutral-800 text-white border border-neutral-700 shadow-lg flex items-center justify-center text-lg font-black cursor-pointer active:scale-95 transition-all"
+      >
+        +
+      </button>
+      <button
+        type="button"
+        onClick={() => map.zoomOut()}
+        aria-label="縮小地圖"
+        className="w-10 h-10 rounded-xl bg-neutral-900/90 hover:bg-neutral-800 text-white border border-neutral-700 shadow-lg flex items-center justify-center text-lg font-black cursor-pointer active:scale-95 transition-all"
+      >
+        −
+      </button>
+    </div>,
+    map.getContainer(),
+  );
+}
+
+function PreviewTooltip({ store, onOpen }: { store: SushiroStore; onOpen: () => void }) {
   const map = useMap();
   const status = getStoreDisplayStatus(store);
   const pos = useMemo(() => L.latLng(store.latitude, store.longitude), [store.latitude, store.longitude]);
@@ -143,18 +168,28 @@ function PreviewTooltip({ store }: { store: SushiroStore }) {
 
   return ReactDOM.createPortal(
     <div
-      className="pointer-events-none absolute z-[1000]"
+      className="absolute z-[1000]"
       style={{
         left: offset.x,
         top: offset.y - 36,
         transform: 'translate(-50%, -100%)',
       }}
     >
-      <div className="bg-neutral-900/95 backdrop-blur-sm border border-neutral-700 rounded-xl px-3 py-2 shadow-xl">
-        <div className="text-[11px] font-black text-white leading-tight">{store.name}</div>
-        <div className="text-[10px] font-bold text-neutral-400 mt-0.5">{status.waitText}</div>
-      </div>
-      <div className="flex justify-center">
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onOpen();
+        }}
+        className="text-left bg-neutral-900/95 hover:bg-neutral-800 backdrop-blur-sm border border-neutral-700 rounded-xl px-3 py-2 shadow-xl cursor-pointer transition-colors"
+      >
+        <div className="text-xs font-black text-white leading-tight whitespace-nowrap">{store.name}</div>
+        <div className="flex items-center justify-between gap-2 mt-0.5">
+          <span className="text-[11px] font-bold text-neutral-300">{status.waitText}</span>
+          <span className="text-[10px] font-black text-red-400">查看詳情 →</span>
+        </div>
+      </button>
+      <div className="flex justify-center pointer-events-none">
         <div className="w-2 h-2 bg-neutral-900/95 rotate-45 -mt-1 border-r border-b border-neutral-700" />
       </div>
     </div>,
@@ -204,7 +239,7 @@ export const StoreMap: React.FC<StoreMapProps> = ({
       previewTimer.current = setTimeout(() => {
         setPreviewId(null);
         previewTimer.current = null;
-      }, 2000);
+      }, 3500);
     }
   };
 
@@ -252,7 +287,17 @@ export const StoreMap: React.FC<StoreMapProps> = ({
            />
          ))}
         {userLocation && <UserLocationMarker location={userLocation} />}
-        {previewStore && <PreviewTooltip store={previewStore} />}
+        {previewStore && (
+          <PreviewTooltip
+            store={previewStore}
+            onOpen={() => {
+              if (previewTimer.current) clearTimeout(previewTimer.current);
+              setPreviewId(null);
+              onSelectStore(previewStore);
+            }}
+          />
+        )}
+        <MapZoomControls />
       </MapContainer>
       <StoreMapLegend />
     </div>

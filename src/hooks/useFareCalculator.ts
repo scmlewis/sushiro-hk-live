@@ -5,7 +5,7 @@ export const SERVICE_CHARGE_RATE = 0.1;
 export const MAX_COMBO_LENGTH = 5;
 export const COMBO_TOLERANCE = 5;
 export const MAIN_PLATINUM_TIERS = [12, 17, 22, 27];
-export const OTHER_PLATINUM_TIERS = [10, 13, 18, 19, 22, 27, 28, 33, 38, 39];
+export const OTHER_PLATINUM_TIERS = [10, 13, 18, 19, 28, 33, 38, 39];
 
 const MAIN_TIER_RANK: Record<number, number> = { 12: 0, 17: 1, 22: 2, 27: 3 };
 const tierRank = (price: number) => MAIN_TIER_RANK[price] ?? Number.MAX_SAFE_INTEGER;
@@ -353,7 +353,7 @@ export const useFareCalculator = (
     });
   }, [people, allTiersMap]);
 
-  const remaining = useMemo(() => targetBudget - total, [targetBudget, total]);
+  const remaining = useMemo(() => targetBudget - subtotal, [targetBudget, subtotal]);
 
   const combinations = useMemo<Combo[]>(() => {
     if (remaining <= 0 || allTiersMap.size === 0) return [];

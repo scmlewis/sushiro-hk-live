@@ -75,49 +75,53 @@ export const CompactStoreRow: React.FC<CompactStoreRowProps> = ({
       </div>
 
       {/* Row 2: Actions — maps, refresh, bookmark, compare, details */}
-      <div className="flex items-center gap-1 px-3 py-1.5 ml-1 border-t border-neutral-100 dark:border-neutral-800">
+      <div className="flex items-center gap-1 px-2.5 py-1.5 ml-1 border-t border-neutral-100 dark:border-neutral-800">
         <a
           href={mapsUrl}
           target="_blank"
           rel="noopener noreferrer"
           onClick={(e) => e.stopPropagation()}
-          className="text-neutral-400 hover:text-[#aa151b] transition-colors duration-150 p-1.5 rounded-md hover:bg-red-50 dark:hover:bg-red-950/40 shrink-0"
+          className="text-neutral-500 dark:text-neutral-300 hover:text-[#aa151b] dark:hover:text-red-400 transition-colors duration-150 p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 shrink-0"
           title="Google 地圖"
+          aria-label={`在 Google 地圖查看 ${store.name}`}
         >
-          <MapPin className="w-3.5 h-3.5" />
+          <MapPin className="w-4 h-4" />
         </a>
 
         <button
           onClick={() => onRefreshQueue(store.id, store.name)}
           disabled={queueLoading}
-          className="p-1.5 rounded-md text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-all duration-150 cursor-pointer disabled:opacity-50"
+          className="p-2 rounded-lg text-neutral-500 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-all duration-150 cursor-pointer disabled:opacity-50"
           title="更新叫號"
+          aria-label={`更新 ${store.name} 叫號`}
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${queueLoading ? 'animate-spin text-[#aa151b]' : ''}`} />
+          <RefreshCw className={`w-4 h-4 ${queueLoading ? 'animate-spin text-[#aa151b] dark:text-red-400' : ''}`} />
         </button>
 
         <button
           onClick={() => onToggleBookmark(store)}
-          className={`p-1.5 rounded-md transition-all duration-150 cursor-pointer ${
+          className={`p-2 rounded-lg transition-all duration-150 cursor-pointer ${
             isBookmarked
-              ? 'text-[#aa151b] bg-red-50 dark:bg-red-950/40'
-              : 'text-neutral-500 hover:text-[#aa151b] hover:bg-red-50 dark:hover:bg-red-950/40'
+              ? 'text-[#aa151b] dark:text-red-400 bg-red-50 dark:bg-red-950/40'
+              : 'text-neutral-500 dark:text-neutral-300 hover:text-[#aa151b] dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40'
           }`}
           title={isBookmarked ? '取消關注' : '加入關注'}
+          aria-label={isBookmarked ? `取消關注 ${store.name}` : `加入關注 ${store.name}`}
         >
-          <Heart className={`w-3.5 h-3.5 ${isBookmarked ? 'fill-[#aa151b]' : ''}`} />
+          <Heart className={`w-4 h-4 ${isBookmarked ? 'fill-current' : ''}`} />
         </button>
 
         <button
           onClick={() => onToggleCompare(store)}
-          className={`p-1.5 rounded-md transition-all duration-150 cursor-pointer ${
+          className={`p-2 rounded-lg transition-all duration-150 cursor-pointer ${
             isComparing
               ? 'text-[#141414] dark:text-white bg-neutral-100 dark:bg-neutral-800'
-              : 'text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800'
+              : 'text-neutral-500 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800'
           }`}
           title={isComparing ? '取消比較' : '加入比較'}
+          aria-label={isComparing ? `取消比較 ${store.name}` : `加入比較 ${store.name}`}
         >
-          {isComparing ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+          {isComparing ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
         </button>
 
         <div className="flex-1" />
@@ -125,10 +129,10 @@ export const CompactStoreRow: React.FC<CompactStoreRowProps> = ({
         <a
           href={`/store/${store.id}`}
           onClick={(e) => { e.preventDefault(); onSelectStore(store, 'live'); }}
-          className="flex items-center gap-0.5 px-2.5 py-1 bg-[#aa151b] hover:bg-[#8e171d] active:scale-[0.97] text-white text-[10px] font-black uppercase transition-all duration-150 cursor-pointer rounded"
+          className="flex items-center gap-0.5 px-3 py-1.5 bg-[#aa151b] hover:bg-[#8e171d] active:scale-[0.97] text-white text-xs font-black uppercase transition-all duration-150 cursor-pointer rounded-lg"
         >
           <span>詳情</span>
-          <ChevronRight className="w-3 h-3" />
+          <ChevronRight className="w-3.5 h-3.5" />
         </a>
       </div>
     </div>

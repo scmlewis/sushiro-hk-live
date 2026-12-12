@@ -12,11 +12,23 @@
   --color-surface-overlay-dark: #1c1c1f;
 }
 
+html {
+  color-scheme: dark;
+}
+
 html, body {
   background-color: var(--color-surface-dark);
   min-height: -webkit-fill-available;
   min-height: 100dvh;
   scroll-behavior: smooth;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 #root {

@@ -62,7 +62,8 @@ export const FareSummary: React.FC<FareSummaryProps> = ({
   const handleNativeChange = (field: 'target' | 'actual', value: string) => {
     setEditingValue(value || '0');
     const parsed = parseInt(value, 10);
-    if (!isNaN(parsed) && parsed > 0 && parsed <= 2500) {
+    const maxVal = field === 'target' ? 2500 : 2750;
+    if (!isNaN(parsed) && parsed > 0 && parsed <= maxVal) {
       if (field === 'target') onTargetChange(parsed);
       else onActualChange(parsed);
     }
@@ -164,7 +165,7 @@ export const FareSummary: React.FC<FareSummaryProps> = ({
             <div className="text-[10px] font-black text-neutral-400 uppercase tracking-widest mb-2">
               目前金額
             </div>
-            <div className="text-2xl sm:text-3xl font-black text-[#aa151b] tabular-nums">
+            <div className="text-2xl sm:text-3xl font-black text-[#aa151b] dark:text-red-400 tabular-nums">
               {formatCurrency(subtotal)}
             </div>
             <div className="mt-1 text-[10px] font-bold text-neutral-400">

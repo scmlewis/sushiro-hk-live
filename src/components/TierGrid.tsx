@@ -41,13 +41,13 @@ const CounterCard: React.FC<{
           onClick={onDecrement}
           disabled={qty === 0}
           aria-label={`減少 ${tier.price} 數量`}
-          className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-all ${
+          className={`w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer ${
             qty === 0
               ? 'bg-neutral-100 dark:bg-neutral-800 text-neutral-300 dark:text-neutral-600 cursor-not-allowed'
               : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700 active:scale-95'
           }`}
         >
-          <Minus className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+          <Minus className="w-4 h-4" />
         </button>
         <span className="w-6 sm:w-7 text-center text-sm sm:text-base font-black text-neutral-900 dark:text-white tabular-nums">
           {qty}
@@ -55,9 +55,9 @@ const CounterCard: React.FC<{
         <button
           onClick={onIncrement}
           aria-label={`增加 ${tier.price} 數量`}
-          className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#aa151b] text-white flex items-center justify-center transition-all hover:bg-red-700 active:scale-95"
+          className="w-9 h-9 rounded-full bg-[#aa151b] text-white flex items-center justify-center transition-all hover:bg-red-700 active:scale-95 cursor-pointer"
         >
-          <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+          <Plus className="w-4 h-4" />
         </button>
         {onRemove && (
           <>
@@ -196,7 +196,7 @@ export const TierGrid: React.FC<TierGridProps> = ({
         </h3>
 
         {/* Mobile horizontal scroll */}
-        <div className="sm:hidden flex gap-3 overflow-x-auto pb-3 -mx-4 px-4 snap-x">
+        <div className="sm:hidden flex gap-3 overflow-x-auto no-scrollbar pb-2 -mx-4 px-4 snap-x">
           {otherTierPrices.map((price) => {
             const tier = getTier(price);
             if (!tier) return null;
@@ -204,7 +204,7 @@ export const TierGrid: React.FC<TierGridProps> = ({
             return (
               <div
                 key={price}
-                className="snap-start shrink-0 w-[140px] bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800 p-3"
+                className="snap-start shrink-0 w-[144px] bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800 p-3"
               >
                 <div className="flex items-center justify-center mb-3">
                   <TierBadge tier={tier} size="sm" />
@@ -213,22 +213,24 @@ export const TierGrid: React.FC<TierGridProps> = ({
                   <button
                     onClick={() => onDecrement(price)}
                     disabled={qty === 0}
-                    className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                    aria-label={`減少 ${tier.price} 數量`}
+                    className={`w-9 h-9 rounded-full flex items-center justify-center cursor-pointer ${
                       qty === 0
-                        ? 'bg-neutral-100 dark:bg-neutral-800 text-neutral-300'
-                        : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300'
+                        ? 'bg-neutral-100 dark:bg-neutral-800 text-neutral-300 dark:text-neutral-600 cursor-not-allowed'
+                        : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 active:scale-95'
                     }`}
                   >
-                    <Minus className="w-3.5 h-3.5" />
+                    <Minus className="w-4 h-4" />
                   </button>
                   <span className="text-base font-black text-neutral-900 dark:text-white tabular-nums">
                     {qty}
                   </span>
                   <button
                     onClick={() => onIncrement(price)}
-                    className="w-8 h-8 rounded-full bg-[#aa151b] text-white flex items-center justify-center"
+                    aria-label={`增加 ${tier.price} 數量`}
+                    className="w-9 h-9 rounded-full bg-[#aa151b] text-white flex items-center justify-center active:scale-95 cursor-pointer"
                   >
-                    <Plus className="w-3.5 h-3.5" />
+                    <Plus className="w-4 h-4" />
                   </button>
                 </div>
               </div>

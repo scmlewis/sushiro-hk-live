@@ -13,6 +13,7 @@ interface FareBottomBarProps {
   onClear: () => void;
   peopleCount: number;
   onCopySplit?: () => void;
+  hidden?: boolean;
 }
 
 const CONFIRM_TIMEOUT_MS = 3000;
@@ -24,6 +25,7 @@ export const FareBottomBar: React.FC<FareBottomBarProps> = ({
   onClear,
   peopleCount,
   onCopySplit,
+  hidden = false,
 }) => {
   const [expanded, setExpanded] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -55,7 +57,7 @@ export const FareBottomBar: React.FC<FareBottomBarProps> = ({
     };
   }, []);
 
-  if (totalItems === 0 && !(peopleCount >= 2 && onCopySplit)) return null;
+  if (hidden || (totalItems === 0 && !(peopleCount >= 2 && onCopySplit))) return null;
 
   const requestClear = () => {
     if (confirming) {
@@ -97,10 +99,12 @@ export const FareBottomBar: React.FC<FareBottomBarProps> = ({
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <TierBadge tier={entry.tier} size="sm" />
-                          <span className="text-xs font-black text-white truncate">
-                            {entry.tier.label || `$${entry.tier.price}`}
-                          </span>
-                          <span className="text-[10px] font-black text-white/70">×{entry.quantity}</span>
+                          {entry.tier.label && (
+                            <span className="text-xs font-black text-white truncate">
+                              {entry.tier.label}
+                            </span>
+                          )}
+                          <span className="text-[11px] font-black text-white/80">×{entry.quantity}</span>
                         </div>
                         <span className="text-xs font-black text-white tabular-nums">
                           {formatCurrency(entry.subtotal)}
@@ -119,18 +123,18 @@ export const FareBottomBar: React.FC<FareBottomBarProps> = ({
             expanded ? '' : 'shadow-[0_-4px_24px_rgba(170,21,27,0.35)]'
           }`}
         >
-          <div className="max-w-5xl mx-auto flex items-center justify-between px-4 sm:px-6 py-3">
+          <div className="max-w-5xl mx-auto flex items-center justify-between gap-2 px-3 sm:px-6 py-3">
             <button
               onClick={() => setExpanded((v) => !v)}
               aria-expanded={expanded}
               aria-label={expanded ? '收起項目清單' : '展開項目清單'}
-              className="flex items-center gap-2.5 rounded-xl px-1 cursor-pointer min-w-0"
+              className="flex items-center gap-1.5 sm:gap-2.5 rounded-xl px-1 cursor-pointer min-w-0"
             >
-              <span className="px-2.5 py-1 rounded-full bg-white/20 text-white text-xs font-black shrink-0">
+              <span className="px-2 sm:px-2.5 py-1 rounded-full bg-white/20 text-white text-[11px] sm:text-xs font-black shrink-0 whitespace-nowrap">
                 {totalItems} 項
               </span>
-              <span className="text-xs font-bold text-white/70 whitespace-nowrap">總額 (含服務費)</span>
-              <span className="text-xl font-black text-white tabular-nums whitespace-nowrap">
+              <span className="text-[11px] sm:text-xs font-bold text-white/80 whitespace-nowrap hidden xs:inline sm:inline">總額 (含服務費)</span>
+              <span className="text-lg sm:text-xl font-black text-white tabular-nums whitespace-nowrap">
                 {formatCurrency(total)}
               </span>
               <ChevronDown
@@ -139,40 +143,40 @@ export const FareBottomBar: React.FC<FareBottomBarProps> = ({
                 }`}
               />
             </button>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               {peopleCount >= 2 && onCopySplit && (
                 <button
                   onClick={onCopySplit}
                   aria-label="複製分帳"
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/20 text-white text-xs font-black transition-all hover:bg-white/30 active:scale-95"
+                  className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full bg-white/20 text-white text-xs font-black transition-all hover:bg-white/30 active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <ClipboardCopy className="w-3.5 h-3.5" />
+                  <ClipboardCopy className="w-3.5 h-3.5 shrink-0" />
                   <span>複製分帳</span>
                 </button>
               )}
               {confirming ? (
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1 shrink-0">
                   <button
                     onClick={cancelConfirm}
                     aria-label="取消清空"
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10 transition-all"
+                    className="w-8 h-8 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10 transition-all cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
                   <button
                     onClick={requestClear}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-[#aa151b] text-xs font-black transition-all hover:bg-red-50 active:scale-95"
+                    className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full bg-white text-[#aa151b] text-xs font-black transition-all hover:bg-red-50 active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-3.5 h-3.5 shrink-0" />
                     <span>確認清空?</span>
                   </button>
                 </div>
               ) : (
                 <button
                   onClick={requestClear}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold text-white/80 hover:text-white hover:bg-white/10 transition-all"
+                  className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold text-white/85 hover:text-white hover:bg-white/10 transition-all whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 className="w-3.5 h-3.5 shrink-0" />
                   <span>清空</span>
                 </button>
               )}

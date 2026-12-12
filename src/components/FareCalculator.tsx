@@ -55,9 +55,10 @@ const DEFAULT_BUDGET = 80;
 
 interface FareCalculatorProps {
   onToast?: (text: string, type: 'success' | 'info' | 'warning' | 'error') => void;
+  isActive?: boolean;
 }
 
-export const FareCalculator: React.FC<FareCalculatorProps> = ({ onToast }) => {
+export const FareCalculator: React.FC<FareCalculatorProps> = ({ onToast, isActive = true }) => {
   const [saved] = useState<PersistedState | null>(() => loadState());
   const [customTiersState, setCustomTiersState] = useState<PriceTier[]>(
     () => saved?.customTiers ?? [],
@@ -208,6 +209,7 @@ export const FareCalculator: React.FC<FareCalculatorProps> = ({ onToast }) => {
         onClear={handleClearAll}
         peopleCount={people.size}
         onCopySplit={handleCopySplit}
+        hidden={!isActive}
       />
 
       <CombinationSuggestions combinations={combinations} />
