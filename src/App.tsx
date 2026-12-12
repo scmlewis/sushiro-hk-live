@@ -515,7 +515,7 @@ export default function App() {
                       {viewMode !== 'map' && (
                         <div className="flex items-center justify-between mb-3 px-1">
                           <span className="text-xs font-bold text-neutral-500 dark:text-neutral-400">顯示 {processedStores.length} 間門市 (全港 {stores.length} 間)</span>
-                          <span className="text-xs text-neutral-400 hidden sm:inline">點擊門市「詳情」可查看即時叫號明細</span>
+                          <span className="text-xs text-neutral-400 hidden sm:inline">點擊門市卡片可查看即時叫號明細</span>
                         </div>
                       )}
                       {viewMode === 'map' ? (

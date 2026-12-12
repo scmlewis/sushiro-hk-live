@@ -43,17 +43,34 @@ describe('CompactStoreRow', () => {
     expect(screen.getByText('15分')).toBeInTheDocument();
   });
 
+  it('renders 即時入座 for open store with 0 min wait during business hours', () => {
+    vi.useFakeTimers();
+    // HK 14:00 Monday — inside business hours
+    vi.setSystemTime(new Date('2026-08-03T06:00:00Z'));
+    try {
+      render(
+        <CompactStoreRow
+          {...defaultProps}
+          store={{ ...mockStore, wait: 0, waitingGroup: 0 }}
+        />
+      );
+      expect(screen.getByText('即時入座')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('renders 非營業中 for closed store', () => {
     render(<CompactStoreRow {...defaultProps} store={{ ...mockStore, storeStatus: 'CLOSED' }} />);
     expect(screen.getByText('非營業中')).toBeInTheDocument();
   });
 
-   it('renders 停籌 when localTicketingStatus is OFF', () => {
-     render(<CompactStoreRow {...defaultProps} store={{ ...mockStore, localTicketingStatus: 'OFF' }} />);
-     expect(screen.getByText('停籌')).toBeInTheDocument();
+  it('renders 停籌 when localTicketingStatus is OFF', () => {
+    render(<CompactStoreRow {...defaultProps} store={{ ...mockStore, localTicketingStatus: 'OFF' }} />);
+    expect(screen.getByText('停籌')).toBeInTheDocument();
   });
 
-   it('renders 非營業中 when store has finished servicing outside hours', () => {
+  it('renders 非營業中 when store has finished servicing outside hours', () => {
     vi.useFakeTimers();
     // HK 23:00 Monday — outside default business hours (10:30–22:00). businessHours
     // reads (time + 8h) as UTC, so 15:00Z maps to HK 23:00.
@@ -89,13 +106,21 @@ describe('CompactStoreRow', () => {
     expect(screen.getByText('--')).toBeInTheDocument();
   });
 
-  it('calls onToggleBookmark when heart button clicked', async () => {
+  it('calls onToggleBookmark without triggering onSelectStore when heart button clicked', async () => {
     const user = userEvent.setup();
     const onToggleBookmark = vi.fn();
-    render(<CompactStoreRow {...defaultProps} onToggleBookmark={onToggleBookmark} />);
+    const onSelectStore = vi.fn();
+    render(
+      <CompactStoreRow
+        {...defaultProps}
+        onToggleBookmark={onToggleBookmark}
+        onSelectStore={onSelectStore}
+      />
+    );
 
     await user.click(screen.getByTitle('加入關注'));
     expect(onToggleBookmark).toHaveBeenCalledWith(mockStore);
+    expect(onSelectStore).not.toHaveBeenCalled();
   });
 
   it('shows 取消關注 when bookmarked', () => {
@@ -103,52 +128,39 @@ describe('CompactStoreRow', () => {
     expect(screen.getByTitle('取消關注')).toBeInTheDocument();
   });
 
-  it('calls onToggleCompare when compare button clicked', async () => {
+  it('calls onToggleCompare without triggering onSelectStore when compare button clicked', async () => {
     const user = userEvent.setup();
     const onToggleCompare = vi.fn();
-    render(<CompactStoreRow {...defaultProps} onToggleCompare={onToggleCompare} />);
+    const onSelectStore = vi.fn();
+    render(
+      <CompactStoreRow
+        {...defaultProps}
+        onToggleCompare={onToggleCompare}
+        onSelectStore={onSelectStore}
+      />
+    );
 
     await user.click(screen.getByTitle('加入比較'));
     expect(onToggleCompare).toHaveBeenCalledWith(mockStore);
+    expect(onSelectStore).not.toHaveBeenCalled();
   });
 
-  it('calls onSelectStore when 詳情 button clicked', async () => {
+  it('calls onSelectStore when card or store name is clicked', async () => {
     const user = userEvent.setup();
     const onSelectStore = vi.fn();
     render(<CompactStoreRow {...defaultProps} onSelectStore={onSelectStore} />);
 
-    await user.click(screen.getByText('詳情'));
+    await user.click(screen.getByText('旺角店'));
     expect(onSelectStore).toHaveBeenCalledWith(mockStore, 'live');
   });
 
-  it('calls onRefreshQueue when refresh button clicked', async () => {
-    const user = userEvent.setup();
-    const onRefreshQueue = vi.fn();
-    render(<CompactStoreRow {...defaultProps} onRefreshQueue={onRefreshQueue} />);
-
-    await user.click(screen.getByTitle('更新叫號'));
-    expect(onRefreshQueue).toHaveBeenCalledWith(1, '旺角店');
-  });
-
-  it('disables refresh button when loading', () => {
-    render(<CompactStoreRow {...defaultProps} queueLoading={true} />);
-    const refreshBtn = screen.getByTitle('更新叫號');
-    expect(refreshBtn).toBeDisabled();
-  });
-
-  it('renders distance chip when distanceKm is provided', () => {
+  it('renders distance when distanceKm is provided', () => {
     render(<CompactStoreRow {...defaultProps} store={{ ...mockStore, distanceKm: 1.2 }} />);
     expect(screen.getByText('1.2km')).toBeInTheDocument();
   });
 
-  it('does not render distance chip when distanceKm is missing', () => {
+  it('does not render distance when distanceKm is missing', () => {
     render(<CompactStoreRow {...defaultProps} />);
     expect(screen.queryByText(/km$/)).not.toBeInTheDocument();
-  });
-
-  it('renders maps link', () => {
-    render(<CompactStoreRow {...defaultProps} />);
-    const mapsLink = screen.getByTitle('Google 地圖');
-    expect(mapsLink).toHaveAttribute('target', '_blank');
   });
 });

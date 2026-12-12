@@ -111,7 +111,7 @@ export const BookmarksSection: React.FC<BookmarksSectionProps> = ({
       </div>
 
       {/* Bookmarked List */}
-      <div className="flex flex-col space-y-2">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
         {bookmarkedStores.map((store) => {
           const queueData = queues[store.id];
           return (
