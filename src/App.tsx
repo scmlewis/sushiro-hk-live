@@ -11,6 +11,7 @@ import { Navbar } from './components/Navbar';
 import { BookmarksSection } from './components/BookmarksSection';
 import { DistrictFilterBar } from './components/DistrictFilterBar';
 import { CompactStoreRow } from './components/CompactStoreRow';
+import { BestRightNowStrip } from './components/BestRightNowStrip';
 import { StoreMap } from './components/StoreMap';
 import { StoreDetailModal } from './components/StoreDetailModal';
 import { CompareView } from './components/CompareView';
@@ -19,7 +20,7 @@ import { FareCalculator } from './components/FareCalculator';
 import { Toast } from './components/Toast';
 import { LoadingSplash } from './components/LoadingSplash';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, ChevronDown, List, Map as MapIcon } from 'lucide-react';
 import noStoresFoundImg from './assets/images/no_stores_found_1785143279312.jpg';
 
 export default function App() {
@@ -48,6 +49,9 @@ export default function App() {
   const [isOffline, setIsOffline] = useState(typeof navigator !== 'undefined' ? !navigator.onLine : false);
   const [isStaleData, setIsStaleData] = useState(false);
   const [splashReady, setSplashReady] = useState(false);
+  const [showDesktopMap, setShowDesktopMap] = useState(true);
+  const [hoveredStoreId, setHoveredStoreId] = useState<number | null>(null);
+  const [showInactiveStores, setShowInactiveStores] = useState(false);
   const queuesRef = useRef<StoreQueueMap>(queues);
   queuesRef.current = queues;
 
@@ -376,6 +380,16 @@ export default function App() {
   const bookmarkedStores = useMemo(() => stores.filter((s) => bookmarkedIdsSet.has(s.id)), [stores, bookmarkedIdsSet]);
   const comparedStores = useMemo(() => stores.filter((s) => compareIdsSet.has(s.id)), [stores, compareIdsSet]);
 
+  const { activeStores, inactiveStores } = useMemo(() => {
+    const active: SushiroStore[] = [];
+    const inactive: SushiroStore[] = [];
+    for (const s of processedStores) {
+      if (isStoreIssuingTickets(s)) active.push(s);
+      else inactive.push(s);
+    }
+    return { activeStores: active, inactiveStores: inactive };
+  }, [processedStores]);
+
   return (
     <ErrorBoundary>
       <div className="min-h-screen flex flex-col pattern-kikkou text-neutral-100 font-sans antialiased transition-colors" style={{ fontSize: TEXT_SIZE_MAP[textSize] }}>
@@ -497,6 +511,7 @@ export default function App() {
                     onSearchChange={filters.setSearchQuery} onSortChange={filters.setSortBy}
                     onToggleOnlyIssuing={() => filters.setOnlyIssuingTickets((prev) => !prev)}
                     onRequestLocation={handleRequestLocation} viewMode={viewMode} onViewModeChange={setViewMode}
+                    showDesktopMap={showDesktopMap} onToggleDesktopMap={() => setShowDesktopMap((v) => !v)}
                   />
 
                   {loadingStores && stores.length === 0 ? (
@@ -511,31 +526,119 @@ export default function App() {
                       <button onClick={filters.resetFilters} className="mt-6 px-6 py-2.5 rounded-full bg-[#aa151b] text-white font-black text-xs uppercase tracking-wider transition-all hover:bg-red-700 cursor-pointer shadow-md">重置所有篩選條件</button>
                     </div>
                   ) : (
-                    <div>
-                      {viewMode !== 'map' && (
-                        <div className="flex items-center justify-between mb-3 px-1">
-                          <span className="text-xs font-bold text-neutral-500 dark:text-neutral-400">顯示 {processedStores.length} 間門市 (全港 {stores.length} 間)</span>
-                          <span className="text-xs text-neutral-400 hidden sm:inline">點擊門市卡片可查看即時叫號明細</span>
+                    <>
+                      {/* Mobile Full-Screen Map Mode (< lg) */}
+                      {viewMode === 'map' && (
+                        <div className="lg:hidden">
+                          <StoreMap
+                            stores={processedStores}
+                            queues={queues}
+                            userLocation={userLocation}
+                            onSelectStore={handleSelectStoreModal}
+                          />
                         </div>
                       )}
-                      {viewMode === 'map' ? (
-                        <StoreMap stores={processedStores} queues={queues} userLocation={userLocation} onSelectStore={handleSelectStoreModal} />
-                      ) : (
-                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
-                          {processedStores.map((store) => {
-                            const qData = queues[store.id];
-                            return (
-                              <CompactStoreRow
-                                key={`compact-store-${store.id}`} store={store} queue={qData?.queue} queueLoading={qData?.loading}
-                                isBookmarked={bookmarkedIdsSet.has(store.id)} isComparing={compareIdsSet.has(store.id)}
-                                onToggleBookmark={handleToggleBookmark} onToggleCompare={handleToggleCompare}
-                                onRefreshQueue={handleManualStoreRefresh} onSelectStore={handleSelectStoreModal}
-                              />
-                            );
-                          })}
+
+                      {/* Unified Content: Desktop Split View (lg+) + Mobile List Mode */}
+                      <div className={`${viewMode === 'map' ? 'hidden lg:grid' : 'grid'} grid-cols-1 ${showDesktopMap ? 'lg:grid-cols-[minmax(0,480px)_1fr]' : ''} gap-4 items-start`}>
+                        {/* Store List Column */}
+                        <div className="min-w-0">
+                          <BestRightNowStrip
+                            stores={processedStores}
+                            hasUserLocation={Boolean(userLocation)}
+                            onSelectStore={handleSelectStoreModal}
+                            onHoverStore={setHoveredStoreId}
+                          />
+
+                          <div className="flex items-center justify-between mb-2.5 px-1">
+                            <span className="text-xs font-bold text-neutral-500 dark:text-neutral-400">
+                              顯示 {processedStores.length} 間門市 (全港 {stores.length} 間)
+                            </span>
+                            <span className="text-xs text-neutral-400 hidden sm:inline">點擊門市卡片可查看即時叫號明細</span>
+                          </div>
+
+                          {/* Active (Issuing) Stores, or All Stores if none are currently active */}
+                          <div className={`grid grid-cols-1 ${showDesktopMap ? '' : 'lg:grid-cols-2'} gap-2`}>
+                            {(activeStores.length > 0 ? activeStores : inactiveStores).map((store) => {
+                              const qData = queues[store.id];
+                              return (
+                                <CompactStoreRow
+                                  key={`compact-store-${store.id}`} store={store} queue={qData?.queue} queueLoading={qData?.loading}
+                                  isBookmarked={bookmarkedIdsSet.has(store.id)} isComparing={compareIdsSet.has(store.id)}
+                                  onToggleBookmark={handleToggleBookmark} onToggleCompare={handleToggleCompare}
+                                  onRefreshQueue={handleManualStoreRefresh} onSelectStore={handleSelectStoreModal}
+                                  onHoverStore={setHoveredStoreId}
+                                />
+                              );
+                            })}
+                          </div>
+
+                          {/* Collapsible Inactive (Closed / Stopped) Stores Drawer */}
+                          {activeStores.length > 0 && inactiveStores.length > 0 && (
+                            <div className="mt-4">
+                              <button
+                                type="button"
+                                onClick={() => setShowInactiveStores((v) => !v)}
+                                aria-expanded={showInactiveStores}
+                                className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-900/70 border border-neutral-200 dark:border-neutral-800 text-xs font-black text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200 transition-colors cursor-pointer"
+                              >
+                                <span>非營業中 / 停籌 ({inactiveStores.length} 間)</span>
+                                <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${showInactiveStores ? 'rotate-180' : ''}`} />
+                              </button>
+                              {showInactiveStores && (
+                                <div className={`mt-2 grid grid-cols-1 ${showDesktopMap ? '' : 'lg:grid-cols-2'} gap-2 opacity-80`}>
+                                  {inactiveStores.map((store) => {
+                                    const qData = queues[store.id];
+                                    return (
+                                      <CompactStoreRow
+                                        key={`compact-store-${store.id}`} store={store} queue={qData?.queue} queueLoading={qData?.loading}
+                                        isBookmarked={bookmarkedIdsSet.has(store.id)} isComparing={compareIdsSet.has(store.id)}
+                                        onToggleBookmark={handleToggleBookmark} onToggleCompare={handleToggleCompare}
+                                        onRefreshQueue={handleManualStoreRefresh} onSelectStore={handleSelectStoreModal}
+                                        onHoverStore={setHoveredStoreId}
+                                      />
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </div>
+
+                        {/* Desktop Split-View Map Column (lg+) */}
+                        {showDesktopMap && (
+                          <div className="hidden lg:block sticky top-36 h-[calc(100vh-10rem)] min-h-[480px]">
+                            <StoreMap
+                              stores={processedStores}
+                              queues={queues}
+                              userLocation={userLocation}
+                              onSelectStore={handleSelectStoreModal}
+                              embedded
+                              highlightedStoreId={hoveredStoreId}
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Mobile Floating Bottom Pill to Toggle Map / List */}
+                      <button
+                        type="button"
+                        onClick={() => setViewMode(viewMode === 'map' ? 'list' : 'map')}
+                        className="lg:hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#141414]/95 dark:bg-white text-white dark:text-[#141414] text-xs font-black shadow-2xl border border-white/15 dark:border-neutral-200 cursor-pointer active:scale-95 transition-all"
+                      >
+                        {viewMode === 'map' ? (
+                          <>
+                            <List className="w-4 h-4" />
+                            <span>列表模式</span>
+                          </>
+                        ) : (
+                          <>
+                            <MapIcon className="w-4 h-4" />
+                            <span>地圖模式</span>
+                          </>
+                        )}
+                      </button>
+                    </>
                   )}
                 </motion.div>
               )}

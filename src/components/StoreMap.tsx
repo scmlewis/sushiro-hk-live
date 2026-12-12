@@ -14,6 +14,8 @@ interface StoreMapProps {
   queues: StoreQueueMap;
   userLocation: { latitude: number; longitude: number } | null;
   onSelectStore: (store: SushiroStore) => void;
+  embedded?: boolean;
+  highlightedStoreId?: number | null;
 }
 
 const HK_BOUNDS = L.latLngBounds(
@@ -125,10 +127,10 @@ function MapReinit({ stores }: { stores: SushiroStore[] }) {
   return null;
 }
 
-function MapZoomControls() {
+function MapZoomControls({ embedded }: { embedded: boolean }) {
   const map = useMap();
   return ReactDOM.createPortal(
-    <div className="fixed bottom-4 left-4 z-30 flex flex-col gap-1.5">
+    <div className={`absolute ${embedded ? 'bottom-4' : 'bottom-20 sm:bottom-4'} left-4 z-[1000] flex flex-col gap-1.5`}>
       <button
         type="button"
         onClick={() => map.zoomIn()}
@@ -199,9 +201,10 @@ function PreviewTooltip({ store, onOpen }: { store: SushiroStore; onOpen: () => 
 
 export const StoreMap: React.FC<StoreMapProps> = ({
   stores,
-  queues,
   userLocation,
   onSelectStore,
+  embedded = false,
+  highlightedStoreId = null,
 }) => {
   const center = useMemo<[number, number]>(() => {
     if (userLocation) return [userLocation.latitude, userLocation.longitude];
@@ -224,9 +227,11 @@ export const StoreMap: React.FC<StoreMapProps> = ({
 
   const markerIcons = useMemo(() => {
     const m = new Map<number, L.DivIcon>();
-    stores.forEach((s) => m.set(s.id, createMarkerIcon(s, previewId === s.id)));
+    stores.forEach((s) =>
+      m.set(s.id, createMarkerIcon(s, previewId === s.id || highlightedStoreId === s.id)),
+    );
     return m;
-  }, [stores, previewId]);
+  }, [stores, previewId, highlightedStoreId]);
 
   const handleMarkerClick = (store: SushiroStore) => {
     if (previewId === store.id) {
@@ -244,9 +249,19 @@ export const StoreMap: React.FC<StoreMapProps> = ({
   };
 
   return (
-<div className="fixed inset-0 z-20"
-       style={{ minHeight: '100dvh', minWidth: '100vw', backgroundColor: '#0e1117' }}>
-      <ScrollLock />
+    <div
+      className={
+        embedded
+          ? 'relative w-full h-full rounded-2xl overflow-hidden border border-neutral-200 dark:border-neutral-800 shadow-lg'
+          : 'fixed inset-0 z-20'
+      }
+      style={
+        embedded
+          ? { backgroundColor: '#0e1117' }
+          : { minHeight: '100dvh', minWidth: '100vw', backgroundColor: '#0e1117' }
+      }
+    >
+      {!embedded && <ScrollLock />}
       <MapContainer
         center={center}
         zoom={11}
@@ -297,7 +312,7 @@ export const StoreMap: React.FC<StoreMapProps> = ({
             }}
           />
         )}
-        <MapZoomControls />
+        <MapZoomControls embedded={embedded} />
       </MapContainer>
       <StoreMapLegend />
     </div>

@@ -14,6 +14,7 @@ interface CompactStoreRowProps {
   onToggleCompare: (store: SushiroStore) => void;
   onRefreshQueue?: (storeId: number, storeName: string) => void;
   onSelectStore: (store: SushiroStore, mode?: 'live' | 'history') => void;
+  onHoverStore?: (storeId: number | null) => void;
 }
 
 export const CompactStoreRow: React.FC<CompactStoreRowProps> = ({
@@ -23,6 +24,7 @@ export const CompactStoreRow: React.FC<CompactStoreRowProps> = ({
   onToggleBookmark,
   onToggleCompare,
   onSelectStore,
+  onHoverStore,
 }) => {
   const displayStatus = getStoreDisplayStatus(store);
   const accentColorClass = getAccentBgClass(displayStatus.accentColor);
@@ -33,6 +35,8 @@ export const CompactStoreRow: React.FC<CompactStoreRowProps> = ({
   return (
     <div
       onClick={() => onSelectStore(store, 'live')}
+      onMouseEnter={() => onHoverStore?.(store.id)}
+      onMouseLeave={() => onHoverStore?.(null)}
       className="group relative flex items-center gap-3 pl-4 pr-2.5 py-3 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-neutral-300 dark:hover:border-neutral-700 hover:bg-neutral-50/70 dark:hover:bg-neutral-800/70 hover:shadow-[0_2px_10px_rgba(0,0,0,0.06)] dark:hover:shadow-[0_2px_10px_rgba(0,0,0,0.3)] transition-all duration-150 overflow-hidden cursor-pointer"
     >
       {/* Left Accent Bar */}
