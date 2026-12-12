@@ -546,6 +546,7 @@ export default function App() {
                           <BestRightNowStrip
                             stores={processedStores}
                             hasUserLocation={Boolean(userLocation)}
+                            isSearching={Boolean(filters.searchQuery.trim())}
                             onSelectStore={handleSelectStoreModal}
                             onHoverStore={setHoveredStoreId}
                           />
