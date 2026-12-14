@@ -31,7 +31,7 @@ export const Toast: React.FC<ToastProps> = ({ toast, onDismiss, elevated = false
   };
 
   return (
-    <div className={`fixed left-4 right-4 sm:left-auto sm:right-6 sm:max-w-sm z-50 animate-bounce-short ${elevated ? 'bottom-24 sm:bottom-24' : 'bottom-20 sm:bottom-6'}`}>
+    <div className={`fixed left-4 right-4 sm:left-auto sm:right-6 sm:max-w-sm z-[1300] animate-bounce-short ${elevated ? 'bottom-24 sm:bottom-24' : 'bottom-20 sm:bottom-6'}`}>
       <div className="relative bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900 px-4 py-3 rounded-xl shadow-2xl shadow-neutral-900/30 dark:shadow-neutral-100/20 flex items-center gap-3 border border-neutral-800 dark:border-neutral-200 overflow-hidden">
         {iconMap[toast.type || 'info']}
         <span className="text-sm font-medium flex-1">{toast.text}</span>

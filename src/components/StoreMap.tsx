@@ -8,6 +8,7 @@ import { MAP_CENTER } from '../config';
 import { SushiroStore, StoreQueueMap } from '../types';
 import { getStoreDisplayStatus, getMarkerColor } from '../utils/status';
 import { StoreMapLegend } from './StoreMapLegend';
+import { Maximize2 } from 'lucide-react';
 
 interface StoreMapProps {
   stores: SushiroStore[];
@@ -27,7 +28,7 @@ function createMarkerIcon(store: SushiroStore, isPreview = false): L.DivIcon {
    const color = getMarkerColor(status.accentColor);
    const label = !status.isClosed ? `${store.waitingGroup}組` : status.waitText;
    const previewRing = isPreview
-     ? `box-shadow: 0 0 0 3px rgba(255,255,255,0.8), 0 0 12px rgba(255,255,255,0.4), 0 2px 8px rgba(0,0,0,0.4); animation: marker-pulse 1s ease-in-out infinite;`
+     ? `box-shadow: 0 0 0 3px rgba(255,255,255,0.9), 0 0 16px rgba(255,255,255,0.45), 0 4px 12px rgba(0,0,0,0.5); transform: scale(1.14); animation: marker-pulse 1s ease-in-out infinite;`
      : `box-shadow: 0 2px 8px rgba(0,0,0,0.4);`;
 
     return L.divIcon({
@@ -127,10 +128,70 @@ function MapReinit({ stores }: { stores: SushiroStore[] }) {
   return null;
 }
 
-function MapZoomControls({ embedded }: { embedded: boolean }) {
+function MapFocusController({
+  stores,
+  highlightedStoreId,
+  embedded,
+}: {
+  stores: SushiroStore[];
+  highlightedStoreId: number | null;
+  embedded: boolean;
+}) {
   const map = useMap();
+  const lastFocusedId = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!embedded || highlightedStoreId === null) return;
+    const store = stores.find((s) => s.id === highlightedStoreId);
+    if (!store || !store.latitude || !store.longitude) return;
+
+    const timer = setTimeout(() => {
+      if (lastFocusedId.current === store.id) return;
+      lastFocusedId.current = store.id;
+      const targetZoom = Math.max(map.getZoom(), 14);
+      map.flyTo([store.latitude, store.longitude], targetZoom, {
+        animate: true,
+        duration: 0.55,
+        easeLinearity: 0.25,
+      });
+    }, 180);
+
+    return () => clearTimeout(timer);
+  }, [embedded, highlightedStoreId, stores, map]);
+
+  useEffect(() => {
+    if (highlightedStoreId === null) {
+      lastFocusedId.current = null;
+    }
+  }, [highlightedStoreId]);
+
+  return null;
+}
+
+function MapZoomControls({ embedded, stores }: { embedded: boolean; stores: SushiroStore[] }) {
+  const map = useMap();
+
+  const handleResetView = () => {
+    if (stores.length > 0) {
+      const storeBounds = L.latLngBounds(stores.map((s) => [s.latitude, s.longitude] as [number, number]));
+      const combined = HK_BOUNDS.extend(storeBounds.getCenter());
+      map.flyToBounds(combined, { padding: [40, 40], maxZoom: 12, duration: 0.5 });
+    } else {
+      map.flyTo(MAP_CENTER, 11, { duration: 0.5 });
+    }
+  };
+
   return ReactDOM.createPortal(
     <div className={`absolute ${embedded ? 'bottom-4' : 'bottom-20 sm:bottom-4'} left-4 z-[1000] flex flex-col gap-1.5`}>
+      <button
+        type="button"
+        onClick={handleResetView}
+        aria-label="重置全港視角"
+        title="重置全港視角"
+        className="w-10 h-10 rounded-xl bg-neutral-900/90 hover:bg-neutral-800 text-white border border-neutral-700 shadow-lg flex items-center justify-center cursor-pointer active:scale-95 transition-all"
+      >
+        <Maximize2 className="w-4 h-4" />
+      </button>
       <button
         type="button"
         onClick={() => map.zoomIn()}
@@ -225,6 +286,13 @@ export const StoreMap: React.FC<StoreMapProps> = ({
     [stores, previewId],
   );
 
+  const highlightedStore = useMemo(
+    () => (highlightedStoreId !== null ? stores.find((s) => s.id === highlightedStoreId) ?? null : null),
+    [stores, highlightedStoreId],
+  );
+
+  const activeTooltipStore = previewStore ?? (embedded ? highlightedStore : null);
+
   const markerIcons = useMemo(() => {
     const m = new Map<number, L.DivIcon>();
     stores.forEach((s) =>
@@ -252,8 +320,8 @@ export const StoreMap: React.FC<StoreMapProps> = ({
     <div
       className={
         embedded
-          ? 'relative w-full h-full rounded-2xl overflow-hidden border border-neutral-200 dark:border-neutral-800 shadow-lg'
-          : 'fixed inset-0 z-20'
+          ? 'relative isolate z-0 w-full h-full rounded-2xl overflow-hidden border border-neutral-200 dark:border-neutral-800 shadow-lg'
+          : 'fixed inset-0 z-20 isolate'
       }
       style={
         embedded
@@ -290,29 +358,34 @@ export const StoreMap: React.FC<StoreMapProps> = ({
         />
         <MaxBounds />
         <FitBoundsOnce stores={stores} />
-<MapReinit stores={stores} />
-         {stores.map((store) => (
-           <Marker
-             key={store.id}
-             position={[store.latitude, store.longitude]}
-             icon={markerIcons.get(store.id)}
-             eventHandlers={{
-               click: () => handleMarkerClick(store),
-             }}
-           />
-         ))}
+        <MapReinit stores={stores} />
+        <MapFocusController stores={stores} highlightedStoreId={highlightedStoreId} embedded={embedded} />
+        {stores.map((store) => {
+          const isFocused = previewId === store.id || highlightedStoreId === store.id;
+          return (
+            <Marker
+              key={store.id}
+              position={[store.latitude, store.longitude]}
+              icon={markerIcons.get(store.id)}
+              zIndexOffset={isFocused ? 1000 : 0}
+              eventHandlers={{
+                click: () => handleMarkerClick(store),
+              }}
+            />
+          );
+        })}
         {userLocation && <UserLocationMarker location={userLocation} />}
-        {previewStore && (
+        {activeTooltipStore && (
           <PreviewTooltip
-            store={previewStore}
+            store={activeTooltipStore}
             onOpen={() => {
               if (previewTimer.current) clearTimeout(previewTimer.current);
               setPreviewId(null);
-              onSelectStore(previewStore);
+              onSelectStore(activeTooltipStore);
             }}
           />
         )}
-        <MapZoomControls embedded={embedded} />
+        <MapZoomControls embedded={embedded} stores={stores} />
       </MapContainer>
       <StoreMapLegend />
     </div>
